@@ -519,6 +519,14 @@ Solution:
 - Settings screen with live preview, Add buttons, setup guides, `/today`, `/names`, `/names/[slug]`, `/travel`, `/whats-new` and `/about`.
 - **Done when:** someone new to it can go from landing page to subscribed calendar in under 60 seconds on a phone; Lighthouse ≥ 95 for performance and accessibility; no third-party requests besides fonts (self-host the fonts if possible).
 
+> **Status (2026-11-29):** built. Astro 7 static site, 109 pages.
+> - **The form is the link:** settings inputs are named after URL params, and core's `decode()`/`encode()` do all parsing, so the website has no settings logic of its own.
+> - **City index:** 34,253 cities, 0.76 MB gzipped. It's fetched only when the search box is first used. "Use my location" finds the nearest city on the device.
+> - **Measured:** Lighthouse (mobile, local) scores 99–100 for performance, 100 for accessibility and 100 for best practices on `/`, `/today`, `/names/ar-rahman`, `/travel` and `/setup/google`. There are no third-party requests: Amiri is self-hosted through @fontsource, and Astro and wrangler telemetry are off. The settings script is 38 KB gzipped, including the whole engine.
+> - **Checked in headless Chrome:** prefill from a link, the live preview with real times, the method line, links being built, and the empty state.
+> - **Deferred to manual testing:** the 60-second phone test; the add-to-calendar URL formats (§9.3, still **VERIFY**); setup-guide screenshots; and the travel feed from a real trip.
+> - **Added to core for this phase:** `calendarLinks()` (Outlook gets only the first reminder), a `travel` flag (`tr=1`, adds "· Travel" to the calendar name), and `createCitySearch()`/`withCity()`.
+
 ### Phase 4: Content and extras pages
 - `/adhkar`, `/learn-salah` (with audio), `/friday`, `/slack-teams`.
 - Content review workflow: a `REVIEW.md` checklist for the scholar; the review status shows on each page.

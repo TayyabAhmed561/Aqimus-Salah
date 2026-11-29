@@ -34,10 +34,22 @@ pnpm --filter @aqimus/feed deploy   # needs `wrangler login` and a route in wran
 
 Try `http://127.0.0.1:8787/preview.json?lat=43.65&lng=-79.38&tz=America/Toronto&cc=CA`.
 
+## Website (`apps/web`)
+
+A static Astro site: the settings screen, the 99 names, travel and setup guides.
+
+```sh
+pnpm --filter @aqimus/web dev       # http://localhost:4321
+pnpm --filter @aqimus/web build     # → apps/web/dist
+pnpm build:cities                   # refresh data/cities.min.json from GeoNames
+```
+
 ## Layout
 
 - `packages/core`: pure TypeScript engine (settings, prayer times, names, events, ICS, preview).
 - `apps/feed`: the calendar feed Worker.
+- `apps/web`: the website.
+- `data/cities.min.json`: city search index (GeoNames, CC BY 4.0).
 - `content/`: names of Allah and other content (single source of truth).
 - `config/site.ts`: domain, anchor date, feed window.
 - `scripts/`: content validation and sample generation.
