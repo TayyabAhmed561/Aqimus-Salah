@@ -1,1 +1,132 @@
-[]
+[
+  {
+    "id": "istighfar",
+    "title": "Seeking forgiveness",
+    "arabic": "أَسْتَغْفِرُ اللَّهَ",
+    "transliteration": "Astaghfirullāh",
+    "translation": "I seek Allah’s forgiveness.",
+    "translationSource": "",
+    "count": 3,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "anta-as-salam",
+    "title": "Allāhumma anta-s-salām",
+    "arabic": "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
+    "transliteration": "Allāhumma anta-s-salām wa minka-s-salām, tabārakta yā dhal-jalāli wal-ikrām",
+    "translation": "O Allah, You are Peace and from You is peace. Blessed are You, Owner of majesty and honour.",
+    "translationSource": "",
+    "count": 1,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "tahlil",
+    "title": "Lā ilāha illallāh",
+    "arabic": "لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ",
+    "transliteration": "Lā ilāha illallāhu waḥdahu lā sharīka lah, lahu-l-mulku wa lahu-l-ḥamd, wa huwa ʿalā kulli shayʾin qadīr",
+    "translation": "None has the right to be worshipped but Allah alone, with no partner. His is the dominion and His is the praise, and He has power over all things.",
+    "translationSource": "",
+    "count": 1,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "ayat-al-kursi",
+    "title": "Āyat al-Kursī (2:255)",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": 1,
+    "note": "TODO: Arabic text verbatim from Tanzil (2:255) and a licensed translation.",
+    "sources": [
+      {
+        "type": "quran",
+        "ref": "2:255"
+      },
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "subhanallah",
+    "title": "Subḥānallāh",
+    "arabic": "سُبْحَانَ اللَّهِ",
+    "transliteration": "Subḥānallāh",
+    "translation": "Glory be to Allah.",
+    "translationSource": "",
+    "count": 33,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "alhamdulillah",
+    "title": "Al-ḥamdu lillāh",
+    "arabic": "الْحَمْدُ لِلَّهِ",
+    "transliteration": "Al-ḥamdu lillāh",
+    "translation": "All praise is for Allah.",
+    "translationSource": "",
+    "count": 33,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "allahu-akbar",
+    "title": "Allāhu akbar",
+    "arabic": "اللَّهُ أَكْبَرُ",
+    "transliteration": "Allāhu akbar",
+    "translation": "Allah is the Greatest.",
+    "translationSource": "",
+    "count": 33,
+    "note": "TODO: reviewer to confirm the counts and how the hundred is completed.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  }
+]

@@ -1,1 +1,78 @@
-{}
+[
+  {
+    "id": "ghusl",
+    "title": "Ghusl before Jumuʿah",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": null,
+    "note": "TODO: wording and sources.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "al-kahf",
+    "title": "Reading Sūrat al-Kahf",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": null,
+    "note": "TODO: wording and sources.",
+    "sources": [
+      {
+        "type": "quran",
+        "ref": "18:1-110"
+      },
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "salawat",
+    "title": "Sending abundant ṣalawāt on the Prophet ﷺ",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": null,
+    "note": "TODO: sourced hadith. Leave out any specific number unless it is verified (PLAN.md §10.7).",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  },
+  {
+    "id": "dua-hour",
+    "title": "The hour of duʿāʾ on Friday",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": null,
+    "note": "TODO: wording, sources, and the differing views on when it is.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null
+  }
+]

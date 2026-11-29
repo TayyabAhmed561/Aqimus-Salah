@@ -4,7 +4,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CONTENT_LIMITS, METHOD_IDS, type NameEntry } from '../packages/core/src/index.js';
+import {
+  CONTENT_LIMITS,
+  METHOD_IDS,
+  type ContentItem,
+  type NameEntry,
+  type Reviewable,
+  type SalahStep,
+  type Source,
+} from '../packages/core/src/index.js';
 
 const root = fileURLToPath(new URL('../content/', import.meta.url));
 const errors: string[] = [];
@@ -50,9 +58,6 @@ if (names) {
       if (typeof n[f] !== 'string') errors.push(`${at}: ${f} must be a string`);
     }
     if (!Array.isArray(n.sources)) errors.push(`${at}: sources must be an array`);
-    if (n.reviewStatus !== 'draft' && n.reviewStatus !== 'reviewed') {
-      errors.push(`${at}: reviewStatus must be "draft" or "reviewed"`);
-    }
     if (n.ayah !== null && n.ayah !== undefined) {
       if (!QURAN_REF.test(n.ayah.ref ?? '')) errors.push(`${at}: ayah.ref must look like "7:156"`);
       if (!nonEmpty(n.ayah.surah)) errors.push(`${at}: ayah.surah missing`);
@@ -60,18 +65,8 @@ if (names) {
         errors.push(`${at}: ayah.translation needs a translationSource`);
       }
     }
-    for (const s of n.sources ?? []) {
-      if (s.type === 'quran' && !QURAN_REF.test(s.ref))
-        errors.push(`${at}: bad Qur'an source ref "${s.ref}"`);
-      if (s.type === 'hadith' && (!s.collection || !s.grading || !s.grader)) {
-        errors.push(`${at}: hadith sources need collection, grading and a named grader`);
-      }
-    }
-    const text = JSON.stringify(n);
-    if (n.reviewStatus === 'reviewed') {
-      if (!nonEmpty(n.reviewedBy)) errors.push(`${at}: reviewed entries need reviewedBy`);
-      if (text.includes('TODO')) errors.push(`${at}: reviewed entry still contains TODO`);
-      if (n.sources.length === 0) errors.push(`${at}: reviewed entries need at least one source`);
+    checkSources(at, n.sources ?? []);
+    if (checkReview(at, n)) {
       if ((n.ayah?.translation ?? '').length > CONTENT_LIMITS.ayahTranslation) {
         errors.push(`${at}: ayah.translation over ${CONTENT_LIMITS.ayahTranslation} chars`);
       }
@@ -102,13 +97,73 @@ if (md) {
   }
 }
 
-// ── other content files (structure only for now) ───────────────────────────
-for (const f of ['adhkar-after-salah.json', 'salah-steps.json']) {
-  const v = load<unknown[]>(f);
-  if (v && !Array.isArray(v)) errors.push(`${f}: must be an array`);
-  if (Array.isArray(v) && v.length === 0) warnings.push(`${f}: empty (Phase 4)`);
+// ── adhkār, salah steps, Friday: lists of ContentItem ──────────────────────
+checkItems('adhkar-after-salah.json');
+checkItems('salah-steps.json', (step, at) => {
+  if (!nonEmpty((step as SalahStep).position)) errors.push(`${at}: missing position`);
+});
+checkItems('friday.json');
+
+// ── shared rules ────────────────────────────────────────────────────────────
+
+/** A "TODO: needs source" placeholder is how drafts mark what is unverified (§10.1). */
+function checkSources(at: string, sources: Source[]): void {
+  for (const s of sources) {
+    if (s.ref.startsWith('TODO')) continue; // reviewed entries are rejected below for any TODO
+    if (s.type === 'quran' && !QURAN_REF.test(s.ref))
+      errors.push(`${at}: bad Qur'an ref "${s.ref}"`);
+    if (s.type === 'hadith' && (!s.collection || !s.grading || !s.grader)) {
+      errors.push(`${at}: hadith sources need collection, grading and a named grader`);
+    }
+  }
 }
-load<unknown>('friday.json');
+
+/** Returns whether the entry is reviewed, after checking a reviewed entry is complete. */
+function checkReview(at: string, entry: Reviewable & { sources: Source[] }): boolean {
+  if (entry.reviewStatus !== 'draft' && entry.reviewStatus !== 'reviewed') {
+    errors.push(`${at}: reviewStatus must be "draft" or "reviewed"`);
+  }
+  if (entry.reviewStatus !== 'reviewed') return false;
+  if (!nonEmpty(entry.reviewedBy)) errors.push(`${at}: reviewed entries need reviewedBy`);
+  if (JSON.stringify(entry).includes('TODO'))
+    errors.push(`${at}: reviewed entry still contains TODO`);
+  if (entry.sources.length === 0) errors.push(`${at}: reviewed entries need at least one source`);
+  return true;
+}
+
+function checkItems(file: string, extra?: (item: ContentItem, at: string) => void): void {
+  const items = load<ContentItem[]>(file);
+  if (!items) return;
+  if (!Array.isArray(items)) {
+    errors.push(`${file}: must be an array`);
+    return;
+  }
+  const ids = new Set<string>();
+  let drafts = 0;
+  for (const [i, item] of items.entries()) {
+    const at = `${file} ${item.id ?? `[${i}]`}`;
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id ?? '')) errors.push(`${at}: invalid id`);
+    if (ids.has(item.id)) errors.push(`${at}: duplicate id`);
+    ids.add(item.id);
+    if (!nonEmpty(item.title)) errors.push(`${at}: missing title`);
+    if (nonEmpty(item.arabic) && !ARABIC.test(item.arabic))
+      errors.push(`${at}: arabic has no Arabic text`);
+    if (item.count !== null && !(Number.isInteger(item.count) && item.count > 0)) {
+      errors.push(`${at}: count must be a positive integer or null`);
+    }
+    const quran = item.sources?.some((s) => s.type === 'quran');
+    if (quran && nonEmpty(item.translation) && !nonEmpty(item.translationSource)) {
+      errors.push(`${at}: Qur'an translations need a translationSource (§10.5)`);
+    }
+    if (!Array.isArray(item.sources)) errors.push(`${at}: sources must be an array`);
+    else checkSources(at, item.sources);
+    extra?.(item, at);
+    if (!checkReview(at, item)) drafts++;
+  }
+  if (items.length === 0) warnings.push(`${file}: empty`);
+  if (drafts)
+    warnings.push(`${file}: ${drafts} of ${items.length} items are draft (hidden on the site)`);
+}
 
 function compactRanges(nums: number[]): string {
   const out: string[] = [];

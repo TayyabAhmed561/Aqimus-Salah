@@ -1,1 +1,182 @@
-[]
+[
+  {
+    "id": "intention",
+    "title": "Intention",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": null,
+    "note": "The intention is made in the heart for the specific prayer.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Standing, facing the qiblah",
+    "audio": null
+  },
+  {
+    "id": "takbir",
+    "title": "Opening takbīr",
+    "arabic": "اللَّهُ أَكْبَرُ",
+    "transliteration": "Allāhu akbar",
+    "translation": "Allah is the Greatest.",
+    "translationSource": "",
+    "count": 1,
+    "note": "TODO: note where madhabs differ on raising the hands.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Standing",
+    "audio": null
+  },
+  {
+    "id": "fatiha",
+    "title": "Al-Fātiḥah",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": 1,
+    "note": "TODO: Arabic from Tanzil (sūrah 1) and a licensed translation. Note madhab differences on reciting behind an imam.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Standing",
+    "audio": null
+  },
+  {
+    "id": "ruku",
+    "title": "Bowing (rukūʿ)",
+    "arabic": "سُبْحَانَ رَبِّيَ الْعَظِيمِ",
+    "transliteration": "Subḥāna rabbiya-l-ʿaẓīm",
+    "translation": "Glory be to my Lord, the Most Great.",
+    "translationSource": "",
+    "count": 3,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Bowing",
+    "audio": null
+  },
+  {
+    "id": "rising",
+    "title": "Rising from rukūʿ",
+    "arabic": "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ، رَبَّنَا وَلَكَ الْحَمْدُ",
+    "transliteration": "Samiʿa-llāhu liman ḥamidah. Rabbanā wa laka-l-ḥamd.",
+    "translation": "Allah hears the one who praises Him. Our Lord, and to You is all praise.",
+    "translationSource": "",
+    "count": 1,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Standing",
+    "audio": null
+  },
+  {
+    "id": "sujud",
+    "title": "Prostration (sujūd)",
+    "arabic": "سُبْحَانَ رَبِّيَ الْأَعْلَىٰ",
+    "transliteration": "Subḥāna rabbiya-l-aʿlā",
+    "translation": "Glory be to my Lord, the Most High.",
+    "translationSource": "",
+    "count": 3,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Prostrating",
+    "audio": null
+  },
+  {
+    "id": "between-sujud",
+    "title": "Sitting between the two prostrations",
+    "arabic": "رَبِّ اغْفِرْ لِي",
+    "transliteration": "Rabbi-ghfir lī",
+    "translation": "My Lord, forgive me.",
+    "translationSource": "",
+    "count": null,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Sitting",
+    "audio": null
+  },
+  {
+    "id": "tashahhud",
+    "title": "Tashahhud",
+    "arabic": "",
+    "transliteration": "",
+    "translation": "",
+    "translationSource": "",
+    "count": 1,
+    "note": "TODO: tashahhud text; wordings differ between narrations and madhabs.",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Sitting",
+    "audio": null
+  },
+  {
+    "id": "salam",
+    "title": "Closing with salām",
+    "arabic": "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ",
+    "transliteration": "As-salāmu ʿalaykum wa raḥmatullāh",
+    "translation": "Peace be upon you, and the mercy of Allah.",
+    "translationSource": "",
+    "count": 2,
+    "note": "",
+    "sources": [
+      {
+        "type": "hadith",
+        "ref": "TODO: needs source"
+      }
+    ],
+    "reviewStatus": "draft",
+    "reviewedBy": null,
+    "position": "Sitting, turning right then left",
+    "audio": null
+  }
+]
