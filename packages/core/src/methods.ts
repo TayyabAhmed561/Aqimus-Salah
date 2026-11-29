@@ -7,109 +7,84 @@ import {
   PolarCircleResolution,
   Shafaq,
 } from 'adhan';
-import { METHOD_DEFAULTS, type MethodDefaults } from './content.js';
-import type { ConcreteMethodId, MethodId, Settings } from './settings.js';
+import { METHOD_DEFAULTS } from './content.js';
+import type { ConcreteMethodId, LocatedSettings, MethodId } from './settings.js';
 
 /** Above this |latitude| the high-latitude rule matters; adhan's `recommended()` is used. */
 export const HIGH_LATITUDE = 48;
 
-export const METHOD_LABELS: Record<ConcreteMethodId, string> = {
-  isna: 'ISNA (Islamic Society of North America)',
-  mwl: 'Muslim World League',
-  umm_al_qura: 'Umm al-Qura, Makkah',
-  egyptian: 'Egyptian General Authority of Survey',
-  karachi: 'University of Islamic Sciences, Karachi',
-  dubai: 'Dubai',
-  qatar: 'Qatar',
-  kuwait: 'Kuwait',
-  singapore: 'Singapore (MUIS)',
-  turkey: 'Diyanet, Türkiye',
-  tehran: 'Institute of Geophysics, Tehran',
-  moonsighting: 'Moonsighting Committee Worldwide',
-  jafari: 'Jaʿfarī (Shia Ithna Ashari)',
-};
-
-/** Resolve `auto` to a concrete method by country code. */
-export function resolveMethod(
-  method: MethodId,
-  cc: string,
-  defaults: MethodDefaults = METHOD_DEFAULTS,
-): ConcreteMethodId {
-  if (method !== 'auto') return method;
-  return defaults.byCountry[cc.toUpperCase()] ?? defaults.fallback;
+interface MethodSpec {
+  label: string;
+  params: () => CalculationParameters;
 }
 
-function baseParams(method: ConcreteMethodId): CalculationParameters {
-  switch (method) {
-    case 'isna':
-      return CalculationMethod.NorthAmerica();
-    case 'mwl':
-      return CalculationMethod.MuslimWorldLeague();
-    case 'umm_al_qura':
-      return CalculationMethod.UmmAlQura();
-    case 'egyptian':
-      return CalculationMethod.Egyptian();
-    case 'karachi':
-      return CalculationMethod.Karachi();
-    case 'dubai':
-      return CalculationMethod.Dubai();
-    case 'qatar':
-      return CalculationMethod.Qatar();
-    case 'kuwait':
-      return CalculationMethod.Kuwait();
-    case 'singapore':
-      return CalculationMethod.Singapore();
-    case 'turkey':
-      return CalculationMethod.Turkey();
-    case 'tehran':
-      return CalculationMethod.Tehran();
-    case 'moonsighting':
-      return CalculationMethod.MoonsightingCommittee();
-    case 'jafari':
-      // Not an adhan preset. Fajr 16°, Isha 14°, Maghrib 4° below the horizon.
-      // TODO(VERIFY): compare against a published Jaʿfarī timetable.
-      return new CalculationParameters('Other', 16, 14, 0, 4);
-  }
+export const METHODS: Record<ConcreteMethodId, MethodSpec> = {
+  isna: {
+    label: 'ISNA (Islamic Society of North America)',
+    params: () => CalculationMethod.NorthAmerica(),
+  },
+  mwl: { label: 'Muslim World League', params: () => CalculationMethod.MuslimWorldLeague() },
+  umm_al_qura: { label: 'Umm al-Qura, Makkah', params: () => CalculationMethod.UmmAlQura() },
+  egyptian: {
+    label: 'Egyptian General Authority of Survey',
+    params: () => CalculationMethod.Egyptian(),
+  },
+  karachi: {
+    label: 'University of Islamic Sciences, Karachi',
+    params: () => CalculationMethod.Karachi(),
+  },
+  dubai: { label: 'Dubai', params: () => CalculationMethod.Dubai() },
+  qatar: { label: 'Qatar', params: () => CalculationMethod.Qatar() },
+  kuwait: { label: 'Kuwait', params: () => CalculationMethod.Kuwait() },
+  singapore: { label: 'Singapore (MUIS)', params: () => CalculationMethod.Singapore() },
+  turkey: { label: 'Diyanet, Türkiye', params: () => CalculationMethod.Turkey() },
+  tehran: { label: 'Institute of Geophysics, Tehran', params: () => CalculationMethod.Tehran() },
+  moonsighting: {
+    label: 'Moonsighting Committee Worldwide',
+    params: () => CalculationMethod.MoonsightingCommittee(),
+  },
+  jafari: {
+    label: 'Jaʿfarī (Shia Ithna Ashari)',
+    // Not an adhan preset: Fajr 16°, Isha 14°, Maghrib 4° below the horizon.
+    // TODO(VERIFY): compare against a published Jaʿfarī timetable.
+    params: () => new CalculationParameters('Other', 16, 14, 0, 4),
+  },
+};
+
+const FIXED_HIGH_LAT_RULES = {
+  mid: HighLatitudeRule.MiddleOfTheNight,
+  sev: HighLatitudeRule.SeventhOfTheNight,
+  ang: HighLatitudeRule.TwilightAngle,
+} as const;
+
+/** Resolve `auto` to a concrete method by country code. */
+export function resolveMethod(method: MethodId, cc: string): ConcreteMethodId {
+  if (method !== 'auto') return method;
+  return METHOD_DEFAULTS.byCountry[cc] ?? METHOD_DEFAULTS.fallback;
 }
 
 /** Build adhan parameters from user settings. Pure. */
-export function buildParams(settings: Settings, defaults?: MethodDefaults): CalculationParameters {
-  const method = resolveMethod(settings.method, settings.cc, defaults);
-  const params = baseParams(method);
-  const lat = settings.lat ?? 0;
+export function buildParams(s: LocatedSettings): CalculationParameters {
+  const method = resolveMethod(s.method, s.cc);
+  const params = METHODS[method].params();
 
-  params.madhab = settings.asr === 'han' ? Madhab.Hanafi : Madhab.Shafi;
+  params.madhab = s.asr === 'han' ? Madhab.Hanafi : Madhab.Shafi;
 
-  if (settings.isha === 'late') {
-    if (method === 'moonsighting') {
-      params.shafaq = Shafaq.Abyad;
-    } else if (params.ishaInterval === 0 && params.ishaAngle < 18) {
-      params.ishaAngle = 18;
-    }
-    // Interval-based methods (Umm al-Qura, Qatar) are left unchanged.
+  if (s.isha === 'late') {
+    if (method === 'moonsighting') params.shafaq = Shafaq.Abyad;
+    // Interval-based methods (Umm al-Qura, Qatar) have no Isha angle to raise.
+    else if (params.ishaInterval === 0) params.ishaAngle = Math.max(params.ishaAngle, 18);
   }
 
-  switch (settings.hlr) {
-    case 'mid':
-      params.highLatitudeRule = HighLatitudeRule.MiddleOfTheNight;
-      break;
-    case 'sev':
-      params.highLatitudeRule = HighLatitudeRule.SeventhOfTheNight;
-      break;
-    case 'ang':
-      params.highLatitudeRule = HighLatitudeRule.TwilightAngle;
-      break;
-    case 'auto':
-      // adhan's recommended() only checks latitude > 48, so mirror it for the south.
-      params.highLatitudeRule = HighLatitudeRule.recommended(
-        new Coordinates(Math.abs(lat), settings.lng ?? 0),
-      );
-      break;
-  }
+  // adhan's recommended() only checks latitude > 48, so pass |lat| to cover the south.
+  params.highLatitudeRule =
+    s.hlr === 'auto'
+      ? HighLatitudeRule.recommended(new Coordinates(Math.abs(s.lat), s.lng))
+      : FIXED_HIGH_LAT_RULES[s.hlr];
 
   // Inside the polar circles sunrise/sunset may not exist; use the nearest latitude where they do.
   params.polarCircleResolution = PolarCircleResolution.AqrabBalad;
 
-  params.adjustments = { ...settings.adj };
+  params.adjustments = { ...s.adj };
   return params;
 }

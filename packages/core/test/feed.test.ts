@@ -1,6 +1,6 @@
 import ical from 'node-ical';
 import { describe, expect, it } from 'vitest';
-import { buildFeed, toIsoDate } from '../src/index.js';
+import { buildFeed, isLocated, toIsoDate } from '../src/index.js';
 import { SITE, city, cityQuery } from './fixtures.js';
 
 const NOW = new Date('2027-04-06T15:00:00Z');
@@ -8,7 +8,7 @@ const NOW = new Date('2027-04-06T15:00:00Z');
 describe('buildFeed', () => {
   it('subscription feed covers today − 2 … today + 180', () => {
     const r = buildFeed({ params: cityQuery(city('toronto')), now: NOW, kind: 'feed', site: SITE });
-    expect(r.complete).toBe(true);
+    expect(isLocated(r.settings)).toBe(true);
     const dates = [...new Set(r.events.map((e) => toIsoDate(e.date)))];
     expect(dates[0]).toBe('2027-04-04');
     expect(dates.at(-1)).toBe('2027-10-03');
@@ -42,7 +42,7 @@ describe('buildFeed', () => {
   it('returns a small valid calendar for incomplete links', () => {
     for (const params of ['', 'lat=43&lng=-79', 'tz=Bogus/Zone&lat=1&lng=1', '%%%']) {
       const r = buildFeed({ params, now: NOW, kind: 'feed', site: SITE });
-      expect(r.complete).toBe(false);
+      expect(isLocated(r.settings)).toBe(false);
       expect(r.events).toHaveLength(1);
       expect(r.events[0]!.description).toBe(
         'Your link is incomplete. Set it up again at https://example.org',
@@ -59,7 +59,7 @@ describe('buildFeed', () => {
       kind: 'feed',
       site: SITE,
     });
-    expect(r.complete).toBe(true);
+    expect(isLocated(r.settings)).toBe(true);
     expect(r.events.length).toBeGreaterThan(900);
   });
 });

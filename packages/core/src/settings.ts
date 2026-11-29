@@ -1,4 +1,5 @@
 import { IANAZone } from 'luxon';
+import type { ClockTime } from './dates.js';
 
 export const METHOD_IDS = [
   'auto',
@@ -19,14 +20,6 @@ export const METHOD_IDS = [
 export type MethodId = (typeof METHOD_IDS)[number];
 export type ConcreteMethodId = Exclude<MethodId, 'auto'>;
 
-export type AsrSetting = 'std' | 'han';
-export type IshaSetting = 'std' | 'late';
-export type HighLatRule = 'auto' | 'mid' | 'sev' | 'ang';
-export type Visibility = 'pri' | 'pub';
-export type TitleStyle = 'meaning' | 'name' | 'arabic';
-export type EventLength = 10 | 15 | 20;
-export type Lang = 'en';
-
 /** Per-prayer minute offsets, in the order of the `adj` param. */
 export interface Adjustments {
   fajr: number;
@@ -38,12 +31,12 @@ export interface Adjustments {
 }
 
 export interface Extras {
-  shurooq: boolean; // s
-  ishraq: boolean; // i
-  tahajjud: boolean; // t
-  ramadan: boolean; // r
-  fasts: boolean; // f
-  fridayPrep: boolean; // k
+  shurooq: boolean;
+  ishraq: boolean;
+  tahajjud: boolean;
+  ramadan: boolean;
+  fasts: boolean;
+  fridayPrep: boolean;
 }
 
 export interface Settings {
@@ -54,29 +47,36 @@ export interface Settings {
   loc: string;
   cc: string;
   method: MethodId;
-  asr: AsrSetting;
-  isha: IshaSetting;
-  hlr: HighLatRule;
+  asr: 'std' | 'han';
+  isha: 'std' | 'late';
+  hlr: 'auto' | 'mid' | 'sev' | 'ang';
   adj: Adjustments;
-  /** Jumuʿah time "HH:MM", or "" to use Dhuhr time. */
-  jumuah: string;
-  /** Jumuʿah time when DST is in effect, or "" to use `jumuah`. */
-  jumuahSummer: string;
+  /** Jumuʿah clock time, or null to use Dhuhr time. */
+  jumuah: ClockTime | null;
+  /** Jumuʿah clock time while DST is in effect, or null to use `jumuah`. */
+  jumuahSummer: ClockTime | null;
   jumuahOn: boolean;
   extras: Extras;
   /** Minutes before the event; 0 = at start. Sorted descending, unique. */
   reminders: number[];
-  len: EventLength;
-  vis: Visibility;
+  len: 10 | 15 | 20;
+  vis: 'pri' | 'pub';
   busy: boolean;
-  titleStyle: TitleStyle;
-  lang: Lang;
+  titleStyle: 'meaning' | 'name' | 'arabic';
+  lang: 'en';
 }
 
-export const SETTINGS_VERSION = 1;
+export type TitleStyle = Settings['titleStyle'];
 
-export const DEFAULTS: Settings = {
-  v: SETTINGS_VERSION,
+/** Settings with a usable location: the only kind that can produce prayer times. */
+export type LocatedSettings = Settings & { lat: number; lng: number; tz: string };
+
+export function isLocated(s: Settings): s is LocatedSettings {
+  return s.lat !== null && s.lng !== null && s.tz !== null;
+}
+
+export const DEFAULTS: Readonly<Settings> = {
+  v: 1,
   lat: null,
   lng: null,
   tz: null,
@@ -87,8 +87,8 @@ export const DEFAULTS: Settings = {
   isha: 'std',
   hlr: 'auto',
   adj: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-  jumuah: '',
-  jumuahSummer: '',
+  jumuah: null,
+  jumuahSummer: null,
   jumuahOn: true,
   extras: {
     shurooq: false,
@@ -106,213 +106,211 @@ export const DEFAULTS: Settings = {
   lang: 'en',
 };
 
-const EXTRA_LETTERS: [keyof Extras, string][] = [
-  ['shurooq', 's'],
-  ['ishraq', 'i'],
-  ['tahajjud', 't'],
-  ['ramadan', 'r'],
-  ['fasts', 'f'],
-  ['fridayPrep', 'k'],
-];
+export function defaultSettings(): Settings {
+  return structuredClone(DEFAULTS) as Settings;
+}
 
-const ADJ_KEYS: (keyof Adjustments)[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+// ── Codecs ───────────────────────────────────────────────────────────────────
+// One entry per field: its URL param name, how to parse it (undefined = invalid,
+// keep the default) and how to format it. decode() and encode() are loops over
+// this table, so a field cannot be added without its codec.
+
+interface Codec<T> {
+  key: string;
+  parse(raw: string): T | undefined;
+  format(value: T): string;
+}
 
 const MAX_LOC = 60;
 const MAX_REMINDERS = 5;
 const MAX_REMINDER_MIN = 1440;
 const ADJ_LIMIT = 30;
-
-export function cloneDefaults(): Settings {
-  return {
-    ...DEFAULTS,
-    adj: { ...DEFAULTS.adj },
-    extras: { ...DEFAULTS.extras },
-    reminders: [...DEFAULTS.reminders],
-  };
-}
-
-function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
-  return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
-}
-
-function parseCoord(value: string | null, limit: number): number | null {
-  if (value === null || value.trim() === '') return null;
-  const n = Number(value);
-  if (!Number.isFinite(n) || Math.abs(n) > limit) return null;
-  return roundCoord(n);
-}
+const ADJ_ORDER: (keyof Adjustments)[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const EXTRA_LETTERS: Record<keyof Extras, string> = {
+  shurooq: 's',
+  ishraq: 'i',
+  tahajjud: 't',
+  ramadan: 'r',
+  fasts: 'f',
+  fridayPrep: 'k',
+};
 
 export function roundCoord(n: number): number {
   const r = Math.round(n * 100) / 100;
   return Object.is(r, -0) ? 0 : r;
 }
 
-function parseClock(value: string | null): string {
-  if (value === null) return '';
-  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-  if (!m) return '';
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (h > 23 || min > 59) return '';
-  return `${String(h).padStart(2, '0')}:${m[2]}`;
+const oneOf = <T extends string>(key: string, values: readonly T[]): Codec<T> => ({
+  key,
+  parse: (raw) => ((values as readonly string[]).includes(raw) ? (raw as T) : undefined),
+  format: (v) => v,
+});
+
+const flag = (key: string): Codec<boolean> => ({
+  key,
+  parse: (raw) => (raw === '1' ? true : raw === '0' ? false : undefined),
+  format: (v) => (v ? '1' : '0'),
+});
+
+const coord = (key: string, limit: number): Codec<number | null> => ({
+  key,
+  parse: (raw) => {
+    const n = raw.trim() === '' ? NaN : Number(raw);
+    return Number.isFinite(n) && Math.abs(n) <= limit ? roundCoord(n) : undefined;
+  },
+  format: (v) => (v === null ? '' : v.toFixed(2)),
+});
+
+const clock = (key: string): Codec<ClockTime | null> => ({
+  key,
+  parse: (raw) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(raw.trim());
+    if (!m) return undefined;
+    const hour = Number(m[1]);
+    const minute = Number(m[2]);
+    return hour <= 23 && minute <= 59 ? { hour, minute } : undefined;
+  },
+  format: (v) =>
+    v === null ? '' : `${String(v.hour).padStart(2, '0')}:${String(v.minute).padStart(2, '0')}`,
+});
+
+const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
+  v: {
+    key: 'v',
+    parse: (raw) => (/^[1-9]\d*$/.test(raw) ? Number(raw) : undefined),
+    format: String,
+  },
+  lat: coord('lat', 90),
+  lng: coord('lng', 180),
+  tz: {
+    key: 'tz',
+    parse: (raw) => (IANAZone.isValidZone(raw) ? raw : undefined),
+    format: (v) => v ?? '',
+  },
+  loc: {
+    key: 'loc',
+    // Strip control characters, collapse whitespace, cap length (by code points).
+    parse: (raw) => {
+      const cleaned = raw
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u001f\u007f]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return Array.from(cleaned).slice(0, MAX_LOC).join('').trim();
+    },
+    format: (v) => v,
+  },
+  cc: {
+    key: 'cc',
+    parse: (raw) => {
+      const cc = raw.trim().toUpperCase();
+      return /^[A-Z]{2}$/.test(cc) ? cc : undefined;
+    },
+    format: (v) => v,
+  },
+  method: oneOf('m', METHOD_IDS),
+  asr: oneOf('asr', ['std', 'han']),
+  isha: oneOf('isha', ['std', 'late']),
+  hlr: oneOf('hlr', ['auto', 'mid', 'sev', 'ang']),
+  adj: {
+    key: 'adj',
+    // Each position is parsed on its own; a bad entry stays 0, out-of-range values are clamped.
+    parse: (raw) => {
+      const parts = raw.split(',');
+      const adj = { ...DEFAULTS.adj };
+      ADJ_ORDER.forEach((k, i) => {
+        const t = parts[i]?.trim() ?? '';
+        if (/^[+-]?\d+$/.test(t)) adj[k] = Math.max(-ADJ_LIMIT, Math.min(ADJ_LIMIT, Number(t)));
+      });
+      return adj;
+    },
+    format: (v) => ADJ_ORDER.map((k) => v[k]).join(','),
+  },
+  jumuah: clock('j'),
+  jumuahSummer: clock('js'),
+  jumuahOn: flag('jo'),
+  extras: {
+    key: 'x',
+    parse: (raw) => {
+      const extras = { ...DEFAULTS.extras };
+      for (const k of Object.keys(EXTRA_LETTERS) as (keyof Extras)[]) {
+        extras[k] = raw.includes(EXTRA_LETTERS[k]);
+      }
+      return extras;
+    },
+    format: (v) =>
+      (Object.keys(EXTRA_LETTERS) as (keyof Extras)[])
+        .filter((k) => v[k])
+        .map((k) => EXTRA_LETTERS[k])
+        .join(''),
+  },
+  reminders: {
+    key: 'rem',
+    // "" means no reminders; a list with nothing valid in it falls back to the default.
+    parse: (raw) => {
+      if (raw.trim() === '') return [];
+      const valid = raw
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => /^\d+$/.test(t))
+        .map(Number)
+        .filter((n) => n <= MAX_REMINDER_MIN);
+      if (valid.length === 0) return undefined;
+      return [...new Set(valid)].sort((a, b) => b - a).slice(0, MAX_REMINDERS);
+    },
+    format: (v) => v.join(','),
+  },
+  len: {
+    key: 'len',
+    parse: (raw) =>
+      raw === '10' || raw === '15' || raw === '20' ? (Number(raw) as 10 | 15 | 20) : undefined,
+    format: String,
+  },
+  vis: oneOf('vis', ['pri', 'pub']),
+  busy: flag('busy'),
+  titleStyle: oneOf('ts', ['meaning', 'name', 'arabic']),
+  lang: oneOf('lang', ['en']),
+};
+
+const FIELDS = Object.keys(CODECS) as (keyof Settings)[];
+
+function decodeField<K extends keyof Settings>(s: Settings, field: K, p: URLSearchParams): void {
+  const raw = p.get(CODECS[field].key);
+  if (raw === null) return;
+  const value = CODECS[field].parse(raw);
+  if (value !== undefined) s[field] = value;
 }
 
-function parseBool(value: string | null, fallback: boolean): boolean {
-  if (value === '1') return true;
-  if (value === '0') return false;
-  return fallback;
-}
-
-function sanitizeLabel(value: string | null): string {
-  if (value === null) return '';
-  // Strip control characters, collapse whitespace, cap length (by code points).
-  const cleaned = value
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return Array.from(cleaned).slice(0, MAX_LOC).join('').trim();
-}
-
-function parseReminders(value: string | null): number[] {
-  if (value === null) return [...DEFAULTS.reminders];
-  if (value.trim() === '') return [];
-  const out = new Set<number>();
-  for (const part of value.split(',')) {
-    const t = part.trim();
-    if (!/^\d+$/.test(t)) continue;
-    const n = Number(t);
-    if (n <= MAX_REMINDER_MIN) out.add(n);
-  }
-  if (out.size === 0) return [...DEFAULTS.reminders];
-  return [...out].sort((a, b) => b - a).slice(0, MAX_REMINDERS);
-}
-
-function parseAdj(value: string | null): Adjustments {
-  const adj = { ...DEFAULTS.adj };
-  if (value === null) return adj;
-  const parts = value.split(',');
-  ADJ_KEYS.forEach((key, i) => {
-    const t = parts[i]?.trim() ?? '';
-    if (!/^[+-]?\d+$/.test(t)) return;
-    const n = Number(t);
-    adj[key] = Math.max(-ADJ_LIMIT, Math.min(ADJ_LIMIT, n));
-  });
-  return adj;
-}
-
-function parseExtras(value: string | null): Extras {
-  if (value === null) return { ...DEFAULTS.extras };
-  const extras: Extras = {
-    shurooq: false,
-    ishraq: false,
-    tahajjud: false,
-    ramadan: false,
-    fasts: false,
-    fridayPrep: false,
-  };
-  for (const [key, letter] of EXTRA_LETTERS) {
-    if (value.includes(letter)) extras[key] = true;
-  }
-  return extras;
-}
-
-function parseTz(value: string | null): string | null {
-  if (value === null || value === '') return null;
-  return IANAZone.isValidZone(value) ? value : null;
-}
-
-export interface DecodeResult {
-  settings: Settings;
-  /** False when lat, lng or tz is missing or invalid: the feed should say "link incomplete". */
-  complete: boolean;
+function encodeField<K extends keyof Settings>(s: Settings, field: K): string | null {
+  const { key, format } = CODECS[field];
+  const value = format(s[field]);
+  return value === format(DEFAULTS[field]) ? null : `${key}=${encodeValue(value)}`;
 }
 
 /**
  * Forgiving decoder: unknown params are ignored and invalid values fall back to
- * defaults. Never throws.
+ * defaults. Never throws. Use `isLocated()` to check the location is usable.
  */
-export function decode(input: URLSearchParams | string): DecodeResult {
+export function decode(input: URLSearchParams | string): Settings {
   const p = typeof input === 'string' ? new URLSearchParams(input) : input;
-  const get = (k: string) => p.get(k);
-
-  const len = Number(get('len'));
-  const versionRaw = Number(get('v'));
-  const cc = (get('cc') ?? '').trim().toUpperCase();
-
-  const settings: Settings = {
-    v: Number.isInteger(versionRaw) && versionRaw > 0 ? versionRaw : SETTINGS_VERSION,
-    lat: parseCoord(get('lat'), 90),
-    lng: parseCoord(get('lng'), 180),
-    tz: parseTz(get('tz')),
-    loc: sanitizeLabel(get('loc')),
-    cc: /^[A-Z]{2}$/.test(cc) ? cc : '',
-    method: oneOf(get('m'), METHOD_IDS, DEFAULTS.method),
-    asr: oneOf(get('asr'), ['std', 'han'] as const, DEFAULTS.asr),
-    isha: oneOf(get('isha'), ['std', 'late'] as const, DEFAULTS.isha),
-    hlr: oneOf(get('hlr'), ['auto', 'mid', 'sev', 'ang'] as const, DEFAULTS.hlr),
-    adj: parseAdj(get('adj')),
-    jumuah: parseClock(get('j')),
-    jumuahSummer: parseClock(get('js')),
-    jumuahOn: parseBool(get('jo'), DEFAULTS.jumuahOn),
-    extras: parseExtras(get('x')),
-    reminders: parseReminders(get('rem')),
-    len: len === 10 || len === 15 || len === 20 ? len : DEFAULTS.len,
-    vis: oneOf(get('vis'), ['pri', 'pub'] as const, DEFAULTS.vis),
-    busy: parseBool(get('busy'), DEFAULTS.busy),
-    titleStyle: oneOf(get('ts'), ['meaning', 'name', 'arabic'] as const, DEFAULTS.titleStyle),
-    lang: oneOf(get('lang'), ['en'] as const, DEFAULTS.lang),
-  };
-
-  return {
-    settings,
-    complete: settings.lat !== null && settings.lng !== null && settings.tz !== null,
-  };
-}
-
-function extrasToLetters(e: Extras): string {
-  return EXTRA_LETTERS.filter(([key]) => e[key])
-    .map(([, letter]) => letter)
-    .join('');
-}
-
-function adjToString(a: Adjustments): string {
-  return ADJ_KEYS.map((k) => String(a[k])).join(',');
+  const s = defaultSettings();
+  for (const field of FIELDS) decodeField(s, field, p);
+  return s;
 }
 
 /**
- * Encode settings as a query string (no leading "?"). Params equal to their
- * default are left out; required params are always written. Output order is
- * fixed, so the result doubles as a normalized cache key.
+ * Encode settings as a query string (no leading "?"), leaving out values equal
+ * to their default. The order is fixed, so the result doubles as a cache key.
  */
 export function encode(s: Settings): string {
-  const p = new URLSearchParams();
-  const d = DEFAULTS;
-  if (s.v !== d.v) p.set('v', String(s.v));
-  if (s.lat !== null) p.set('lat', roundCoord(s.lat).toFixed(2));
-  if (s.lng !== null) p.set('lng', roundCoord(s.lng).toFixed(2));
-  if (s.tz !== null) p.set('tz', s.tz);
-  if (s.loc) p.set('loc', s.loc);
-  if (s.cc) p.set('cc', s.cc);
-  if (s.method !== d.method) p.set('m', s.method);
-  if (s.asr !== d.asr) p.set('asr', s.asr);
-  if (s.isha !== d.isha) p.set('isha', s.isha);
-  if (s.hlr !== d.hlr) p.set('hlr', s.hlr);
-  const adj = adjToString(s.adj);
-  if (adj !== adjToString(d.adj)) p.set('adj', adj);
-  if (s.jumuah) p.set('j', s.jumuah);
-  if (s.jumuahSummer) p.set('js', s.jumuahSummer);
-  if (s.jumuahOn !== d.jumuahOn) p.set('jo', s.jumuahOn ? '1' : '0');
-  const x = extrasToLetters(s.extras);
-  if (x !== extrasToLetters(d.extras)) p.set('x', x);
-  const rem = s.reminders.join(',');
-  if (rem !== d.reminders.join(',')) p.set('rem', rem);
-  if (s.len !== d.len) p.set('len', String(s.len));
-  if (s.vis !== d.vis) p.set('vis', s.vis);
-  if (s.busy !== d.busy) p.set('busy', s.busy ? '1' : '0');
-  if (s.titleStyle !== d.titleStyle) p.set('ts', s.titleStyle);
-  if (s.lang !== d.lang) p.set('lang', s.lang);
-  return [...p].map(([k, v]) => `${k}=${encodeValue(v)}`).join('&');
+  return FIELDS.map((field) => encodeField(s, field))
+    .filter((part) => part !== null)
+    .join('&');
+}
+
+/** Canonical key for caching: decode-then-encode, so equivalent URLs share a key. */
+export function normalizedKey(input: URLSearchParams | string): string {
+  return encode(decode(input));
 }
 
 /**
@@ -325,9 +323,4 @@ function encodeValue(v: string): string {
     .replace(/%3A/gi, ':')
     .replace(/%2F/gi, '/')
     .replace(/%20/g, '+');
-}
-
-/** Canonical key for caching: decode-then-encode, so equivalent URLs share a key. */
-export function normalizedKey(input: URLSearchParams | string): string {
-  return encode(decode(input).settings);
 }

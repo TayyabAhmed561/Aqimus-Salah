@@ -10,7 +10,7 @@ import {
   type CalEvent,
   type NameEntry,
 } from '../src/index.js';
-import { SITE, city, localHHMM, settingsFor } from './fixtures.js';
+import { SITE, city, durationMinutes, localHHMM, settingsFor, span } from './fixtures.js';
 
 const d = parseIsoDate;
 
@@ -32,7 +32,7 @@ describe('daily prayers', () => {
       expect(e.alarms).toEqual([30, 10]);
       expect(e.busy).toBe(true);
       expect(e.visibility).toBe('PRIVATE');
-      expect((e.end.getTime() - e.start.getTime()) / 60_000).toBe(15);
+      expect(durationMinutes(e)).toBe(15);
     }
     expect(es[1]!.summary).toBe('Dhuhr · Meeting with Al-Muhaymin (The Overseer)');
   });
@@ -43,7 +43,7 @@ describe('daily prayers', () => {
       expect(e.alarms).toEqual([0]);
       expect(e.busy).toBe(false);
       expect(e.visibility).toBe('PUBLIC');
-      expect((e.end.getTime() - e.start.getTime()) / 60_000).toBe(20);
+      expect(durationMinutes(e)).toBe(20);
     }
   });
 
@@ -65,8 +65,8 @@ describe('Jumuʿah', () => {
     expect(types(es)).toEqual(['fajr', 'jumuah', 'asr', 'maghrib', 'isha']);
     const j = es[1]!;
     const day = computeDay(d(friday), settingsFor(city('toronto')))!;
-    expect(j.start.getTime()).toBe(day.dhuhr.getTime());
-    expect((j.end.getTime() - j.start.getTime()) / 60_000).toBe(45);
+    expect(span(j).start.getTime()).toBe(day.dhuhr.getTime());
+    expect(durationMinutes(j)).toBe(45);
     expect(j.description).toContain('Check your masjid');
   });
 
@@ -74,8 +74,8 @@ describe('Jumuʿah', () => {
     const q = 'j=13:30&js=13:45';
     const winter = build('toronto', q, friday).find((e) => e.type === 'jumuah')!;
     const summer = build('toronto', q, summerFriday).find((e) => e.type === 'jumuah')!;
-    expect(localHHMM(winter.start, 'America/Toronto')).toBe('13:30');
-    expect(localHHMM(summer.start, 'America/Toronto')).toBe('13:45');
+    expect(localHHMM(span(winter).start, 'America/Toronto')).toBe('13:30');
+    expect(localHHMM(span(summer).start, 'America/Toronto')).toBe('13:45');
     expect(winter.description).toContain('Jumuʿah time is the one you entered');
   });
 
@@ -89,7 +89,7 @@ describe('Ramadan', () => {
     const es = build('toronto', '', '2027-02-10');
     expect(types(es)).toEqual(['suhoor', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
     const suhoor = es[0]!;
-    expect(suhoor.start.getTime()).toBe(es[1]!.start.getTime());
+    expect(span(suhoor).start.getTime()).toBe(span(es[1]!).start.getTime());
     expect(suhoor.alarms).toEqual([30]);
     expect(suhoor.busy).toBe(false);
     expect(es.find((e) => e.type === 'maghrib')!.summary).toMatch(
@@ -124,7 +124,9 @@ describe('extras', () => {
     expect(by('ishraq').alarms).toEqual([10]);
     expect(by('tahajjud').alarms).toEqual([0]);
     expect(by('tahajjud').summary).toMatch(/in the last third of the night$/);
-    expect((by('ishraq').start.getTime() - by('shurooq').start.getTime()) / 60_000).toBe(20);
+    expect(
+      (span(by('ishraq')).start.getTime() - span(by('shurooq')).start.getTime()) / 60_000,
+    ).toBe(20);
     for (const t of ['shurooq', 'ishraq', 'tahajjud']) expect(by(t).busy).toBe(false);
   });
 
@@ -132,7 +134,7 @@ describe('extras', () => {
     const es = build('toronto', 'x=k', '2027-04-08'); // Thursday
     const prep = es.find((e) => e.type === 'fridayprep')!;
     const maghrib = es.find((e) => e.type === 'maghrib')!;
-    expect(prep.start.getTime()).toBeGreaterThan(maghrib.end.getTime());
+    expect(span(prep).start.getTime()).toBeGreaterThan(span(maghrib).end.getTime());
     expect(build('toronto', 'x=k', '2027-04-07').some((e) => e.type === 'fridayprep')).toBe(false);
   });
 
@@ -140,7 +142,7 @@ describe('extras', () => {
     const week = build('toronto', 'x=f', '2027-04-04', 7); // Sun 4 Apr → Sat 10 Apr
     const fasts = week.filter((e) => e.type === 'fast');
     expect(fasts.map((e) => weekday(e.date))).toEqual([7, 3]); // Sunday, Wednesday
-    expect(fasts[0]!.allDay).toBe(true);
+    expect(fasts[0]!.time.kind).toBe('allDay');
     expect(fasts[0]!.summary).toBe('Sunnah fast tomorrow · Monday');
     // 13 Shawwal 1448 = 2027-03-21 → reminder on 2027-03-20.
     const white = build('toronto', 'x=f', '2027-03-20').find((e) => e.type === 'fast')!;
@@ -213,7 +215,7 @@ describe('descriptions', () => {
     ayah: { ...reviewed.ayah!, translation: 'z'.repeat(translation) },
     beforeYouStand: 'y'.repeat(before),
   });
-  const jumuahNote = { note: 'Jumuʿah time is the one you entered. Check with your masjid.' };
+  const jumuahNote = 'Jumuʿah time is the one you entered. Check with your masjid.';
 
   // §7.3 targets "~900". The worst realistic case (longest name, Friday note, content at its
   // budget) lands just over 900, so allow a small margin rather than shrink the ayah budget.

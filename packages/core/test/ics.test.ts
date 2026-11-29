@@ -63,9 +63,9 @@ describe('serialize', () => {
       expect(p.description).toBe(e.description);
       expect(p.class).toBe(e.visibility);
       expect(p.transparency).toBe(e.busy ? 'OPAQUE' : 'TRANSPARENT');
-      if (!e.allDay) {
-        expect(new Date(p.start!).getTime()).toBe(e.start.getTime());
-        expect(new Date(p.end!).getTime()).toBe(e.end.getTime());
+      if (e.time.kind === 'timed') {
+        expect(new Date(p.start!).getTime()).toBe(e.time.start.getTime());
+        expect(new Date(p.end!).getTime()).toBe(e.time.end.getTime());
       } else {
         expect(p.datetype).toBe('date');
       }

@@ -1,25 +1,41 @@
-import type { NameEntry } from './content.js';
-import { NAMES } from './content.js';
-import { addDays, instantAt, isInDst, toIsoDate, weekday, type LocalDate } from './dates.js';
+import { NAMES, type NameEntry } from './content.js';
+import {
+  addDays,
+  addMinutes,
+  instantAt,
+  isInDst,
+  toIsoDate,
+  weekday,
+  type LocalDate,
+} from './dates.js';
 import { fnv1a } from './hash.js';
-import { hijriMonthName, hijriParts, isNoFastReminderDay, isRamadan, isWhiteDay } from './hijri.js';
+import {
+  hijriLabel,
+  hijriParts,
+  isNoFastReminderDay,
+  isRamadan,
+  isWhiteDay,
+  type HijriParts,
+} from './hijri.js';
 import { resolveMethod } from './methods.js';
 import { nameForDate } from './names.js';
+import type { LocatedSettings } from './settings.js';
 import type { SiteInfo } from './site.js';
 import {
   FRIDAY_PREP_TITLE,
+  ISHRAQ_NOTE,
   JUMUAH_NOTE_DHUHR,
   JUMUAH_NOTE_ENTERED,
+  LABELS,
   SHUROOQ_TITLE,
   SUHOOR_TITLE,
-  iftarTitle,
+  TAHAJJUD_SUFFIX,
   markerDescription,
   meetingDescription,
   meetingTitle,
   namePageUrl,
-  tahajjudTitle,
 } from './text.js';
-import { computeDay, type LocatedSettings, type PrayerDay } from './times.js';
+import { computeDay, type PrayerDay } from './times.js';
 
 export type EventType =
   | 'tahajjud'
@@ -36,15 +52,15 @@ export type EventType =
   | 'fast'
   | 'incomplete';
 
+/** When an event happens: a span of instants, or the whole of its local `date`. */
+export type EventTime = { kind: 'timed'; start: Date; end: Date } | { kind: 'allDay' };
+
 export interface CalEvent {
   uid: string;
   type: EventType;
-  /** The local date this event belongs to (name rotation, Friday detection). */
+  /** The local date this event belongs to (name rotation, Friday detection, all-day date). */
   date: LocalDate;
-  start: Date;
-  end: Date;
-  /** All-day events are serialized as VALUE=DATE on `date`. */
-  allDay: boolean;
+  time: EventTime;
   summary: string;
   description: string;
   url?: string;
@@ -56,9 +72,7 @@ export interface CalEvent {
 
 export const JUMUAH_MINUTES = 45;
 export const MARKER_MINUTES = 5;
-
-const MIN = 60_000;
-const plus = (d: Date, minutes: number) => new Date(d.getTime() + minutes * MIN);
+const NOON = { hour: 12, minute: 0 };
 
 /** Short, stable hash so different locations/settings never share UIDs. */
 export function locationHash(s: LocatedSettings): string {
@@ -66,168 +80,201 @@ export function locationHash(s: LocatedSettings): string {
   return fnv1a(`${s.lat.toFixed(2)},${s.lng.toFixed(2)},${method},${s.asr}`);
 }
 
-function parseClock(hhmm: string): [number, number] {
-  const [h, m] = hhmm.split(':').map(Number);
-  return [h ?? 0, m ?? 0];
-}
+// ── One day ──────────────────────────────────────────────────────────────────
 
-interface DayContext {
+interface Day {
   date: LocalDate;
-  day: PrayerDay;
+  times: PrayerDay;
   name: NameEntry;
+  hijri: HijriParts;
   s: LocatedSettings;
   site: SiteInfo;
   hash: string;
 }
 
-function makeEvent(
-  ctx: DayContext,
+/** A rule produces at most one event for a day. The day is the ordered list of rules. */
+type DayRule = (d: Day) => CalEvent | null;
+
+const timed = (start: Date, minutes: number): EventTime => ({
+  kind: 'timed',
+  start,
+  end: addMinutes(start, minutes),
+});
+
+function event(
+  d: Day,
   type: EventType,
-  fields: Omit<CalEvent, 'uid' | 'type' | 'date' | 'visibility' | 'allDay'> & { allDay?: boolean },
+  fields: Pick<CalEvent, 'time' | 'summary' | 'description' | 'busy' | 'alarms' | 'url'>,
 ): CalEvent {
   return {
-    uid: `${toIsoDate(ctx.date)}-${type}-${ctx.hash}@${ctx.site.domain}`,
+    uid: `${toIsoDate(d.date)}-${type}-${d.hash}@${d.site.domain}`,
     type,
-    date: ctx.date,
-    visibility: ctx.s.vis === 'pub' ? 'PUBLIC' : 'PRIVATE',
-    allDay: fields.allDay ?? false,
+    date: d.date,
+    visibility: d.s.vis === 'pub' ? 'PUBLIC' : 'PRIVATE',
     ...fields,
   };
 }
 
-function jumuahStart(ctx: DayContext): { start: Date; note: string } {
-  const { s, date, day } = ctx;
-  const inDst = isInDst(instantAt(date, 12, 0, s.tz), s.tz);
-  const clock = inDst && s.jumuahSummer ? s.jumuahSummer : s.jumuah;
-  if (!clock) return { start: day.dhuhr, note: JUMUAH_NOTE_DHUHR };
-  const [h, m] = parseClock(clock);
-  return { start: instantAt(date, h, m, s.tz), note: JUMUAH_NOTE_ENTERED };
+interface MeetingOptions {
+  suffix?: string;
+  minutes?: number;
+  alarms?: number[];
+  busy?: boolean;
+  note?: string;
 }
 
+/** A "meeting with {Name}" event: user's length, reminders and busy status unless overridden. */
+function meeting(d: Day, type: EventType, label: string, start: Date, o: MeetingOptions = {}) {
+  return event(d, type, {
+    time: timed(start, o.minutes ?? d.s.len),
+    summary: meetingTitle(label, d.name, d.s.titleStyle) + (o.suffix ?? ''),
+    description: meetingDescription(d.name, d.site, d.s, o.note),
+    url: namePageUrl(d.site, d.name),
+    busy: o.busy ?? d.s.busy,
+    alarms: o.alarms ?? d.s.reminders,
+  });
+}
+
+/** A short, free, informational marker (Shurūq, Suhoor ends, Friday prep). */
+function marker(
+  d: Day,
+  type: EventType,
+  summary: string,
+  start: Date,
+  lead: string[],
+  alarms: number[] = [],
+) {
+  return event(d, type, {
+    time: timed(start, MARKER_MINUTES),
+    summary,
+    description: markerDescription(lead, d.site, d.s),
+    busy: false,
+    alarms,
+  });
+}
+
+const inRamadan = (d: Day) => d.s.extras.ramadan && isRamadan(d.hijri);
+
+const prayer =
+  (kind: 'fajr' | 'asr' | 'isha'): DayRule =>
+  (d) =>
+    meeting(d, kind, LABELS[kind], d.times[kind]);
+
+const tahajjud: DayRule = (d) =>
+  d.s.extras.tahajjud
+    ? meeting(d, 'tahajjud', LABELS.tahajjud, d.times.tahajjud, {
+        suffix: TAHAJJUD_SUFFIX,
+        alarms: [0],
+        busy: false,
+      })
+    : null;
+
+const suhoor: DayRule = (d) =>
+  inRamadan(d)
+    ? marker(d, 'suhoor', SUHOOR_TITLE, d.times.fajr, ['Suhoor ends at Fajr.'], [30])
+    : null;
+
+const shurooq: DayRule = (d) =>
+  d.s.extras.shurooq
+    ? marker(d, 'shurooq', SHUROOQ_TITLE, d.times.sunrise, ['Fajr time ends at sunrise.'])
+    : null;
+
+const ishraq: DayRule = (d) =>
+  d.s.extras.ishraq
+    ? meeting(d, 'ishraq', LABELS.ishraq, d.times.ishraq, {
+        alarms: [10],
+        busy: false,
+        note: ISHRAQ_NOTE,
+      })
+    : null;
+
+/** Dhuhr, or Jumuʿah in its place on Fridays: at the masjid's time if one was entered. */
+const midday: DayRule = (d) => {
+  if (weekday(d.date) !== 5 || !d.s.jumuahOn)
+    return meeting(d, 'dhuhr', LABELS.dhuhr, d.times.dhuhr);
+  const summer = isInDst(instantAt(d.date, NOON, d.s.tz), d.s.tz) ? d.s.jumuahSummer : null;
+  const clock = summer ?? d.s.jumuah;
+  return meeting(
+    d,
+    'jumuah',
+    LABELS.jumuah,
+    clock ? instantAt(d.date, clock, d.s.tz) : d.times.dhuhr,
+    {
+      minutes: JUMUAH_MINUTES,
+      busy: true,
+      note: clock ? JUMUAH_NOTE_ENTERED : JUMUAH_NOTE_DHUHR,
+    },
+  );
+};
+
+const maghrib: DayRule = (d) =>
+  meeting(
+    d,
+    'maghrib',
+    inRamadan(d) ? `${LABELS.maghrib} · Iftar` : LABELS.maghrib,
+    d.times.maghrib,
+  );
+
+/** Thursday after Maghrib, clear of the Maghrib event itself. */
+const fridayPrep: DayRule = (d) => {
+  if (!d.s.extras.fridayPrep || weekday(d.date) !== 4) return null;
+  const start = addMinutes(d.times.maghrib, d.s.len + 5);
+  return marker(d, 'fridayprep', FRIDAY_PREP_TITLE, start, [
+    'Tomorrow is Jumuʿah.',
+    `Friday checklist → ${d.site.siteUrl}/friday`,
+  ]);
+};
+
+/** Why tomorrow is a sunnah fast day, or null if it isn't (or must not be). */
 function fastReason(tomorrow: LocalDate): string | null {
-  if (isRamadan(tomorrow) || isNoFastReminderDay(tomorrow)) return null;
-  const reasons: string[] = [];
+  const h = hijriParts(tomorrow);
+  if (isNoFastReminderDay(h)) return null;
   const wd = weekday(tomorrow);
-  if (wd === 1) reasons.push('Monday');
-  if (wd === 4) reasons.push('Thursday');
-  if (isWhiteDay(tomorrow)) {
-    const h = hijriParts(tomorrow);
-    reasons.push(`White day (${h.day} ${hijriMonthName(h.month)})`);
-  }
+  const reasons = [
+    wd === 1 && 'Monday',
+    wd === 4 && 'Thursday',
+    isWhiteDay(h) && `White day (${hijriLabel(h)})`,
+  ].filter((r): r is string => Boolean(r));
   return reasons.length ? reasons.join(' · ') : null;
 }
 
-function eventsForDay(ctx: DayContext): CalEvent[] {
-  const { s, site, day, name } = ctx;
-  const out: CalEvent[] = [];
-  const len = s.len;
-  const style = s.titleStyle;
-  const url = namePageUrl(site, name);
-  const ramadan = s.extras.ramadan && isRamadan(ctx.date);
-  const isFriday = weekday(ctx.date) === 5;
-  const meeting = (
-    type: EventType,
-    title: string,
-    start: Date,
-    opts: { minutes?: number; alarms?: number[]; busy?: boolean; note?: string } = {},
-  ) =>
-    out.push(
-      makeEvent(ctx, type, {
-        start,
-        end: plus(start, opts.minutes ?? len),
-        summary: title,
-        description: meetingDescription(name, site, s, opts.note ? { note: opts.note } : {}),
-        url,
-        busy: opts.busy ?? s.busy,
-        alarms: opts.alarms ?? s.reminders,
-      }),
-    );
-  const marker = (
-    type: EventType,
-    title: string,
-    start: Date,
-    lead: string[],
-    alarms: number[] = [],
-  ) =>
-    out.push(
-      makeEvent(ctx, type, {
-        start,
-        end: plus(start, MARKER_MINUTES),
-        summary: title,
-        description: markerDescription(lead, site, s),
-        busy: false,
-        alarms,
-      }),
-    );
+/** An all-day note on the evening before a sunnah fast. */
+const sunnahFastNote: DayRule = (d) => {
+  const reason = d.s.extras.fasts ? fastReason(addDays(d.date, 1)) : null;
+  if (!reason) return null;
+  return event(d, 'fast', {
+    time: { kind: 'allDay' },
+    summary: `Sunnah fast tomorrow · ${reason}`,
+    description: markerDescription(
+      [
+        `Tomorrow: ${reason}.`,
+        'If you plan to fast, make your intention and remember suhoor.',
+        'Hijri dates use the Umm al-Qura calendar. Local moon sighting may differ by a day.',
+      ],
+      d.site,
+      d.s,
+    ),
+    busy: false,
+    alarms: [],
+  });
+};
 
-  if (s.extras.tahajjud) {
-    meeting('tahajjud', tahajjudTitle(name, style), day.tahajjud, { alarms: [0], busy: false });
-  }
-  if (ramadan) {
-    marker('suhoor', SUHOOR_TITLE, day.fajr, ['Suhoor ends at Fajr.'], [30]);
-  }
-  meeting('fajr', meetingTitle('fajr', name, style), day.fajr);
-  if (s.extras.shurooq) {
-    marker('shurooq', SHUROOQ_TITLE, day.sunrise, ['Fajr time ends at sunrise.']);
-  }
-  if (s.extras.ishraq) {
-    meeting('ishraq', meetingTitle('ishraq', name, style), day.ishraq, {
-      alarms: [10],
-      busy: false,
-      note: 'The Ḍuḥā window runs until shortly before Dhuhr.',
-    });
-  }
-  if (isFriday && s.jumuahOn) {
-    const { start, note } = jumuahStart(ctx);
-    meeting('jumuah', meetingTitle('jumuah', name, style), start, {
-      minutes: JUMUAH_MINUTES,
-      busy: true,
-      note,
-    });
-  } else {
-    meeting('dhuhr', meetingTitle('dhuhr', name, style), day.dhuhr);
-  }
-  meeting('asr', meetingTitle('asr', name, style), day.asr);
-  meeting(
-    'maghrib',
-    ramadan ? iftarTitle(name, style) : meetingTitle('maghrib', name, style),
-    day.maghrib,
-  );
-  if (s.extras.fridayPrep && weekday(ctx.date) === 4) {
-    marker('fridayprep', FRIDAY_PREP_TITLE, plus(day.maghrib, len + 5), [
-      'Tomorrow is Jumuʿah.',
-      `Friday checklist → ${site.siteUrl}/friday`,
-    ]);
-  }
-  meeting('isha', meetingTitle('isha', name, style), day.isha);
+/** The day, in order. Each rule decides for itself whether it applies. */
+const DAY_RULES: DayRule[] = [
+  tahajjud,
+  suhoor,
+  prayer('fajr'),
+  shurooq,
+  ishraq,
+  midday,
+  prayer('asr'),
+  maghrib,
+  fridayPrep,
+  prayer('isha'),
+  sunnahFastNote,
+];
 
-  if (s.extras.fasts) {
-    const reason = fastReason(addDays(ctx.date, 1));
-    if (reason) {
-      const startOfDay = instantAt(ctx.date, 0, 0, s.tz);
-      out.push(
-        makeEvent(ctx, 'fast', {
-          allDay: true,
-          start: startOfDay,
-          end: instantAt(addDays(ctx.date, 1), 0, 0, s.tz),
-          summary: `Sunnah fast tomorrow · ${reason}`,
-          description: markerDescription(
-            [
-              `Tomorrow: ${reason}.`,
-              'If you plan to fast, make your intention and remember suhoor.',
-              'Hijri dates use the Umm al-Qura calendar. Local moon sighting may differ by a day.',
-            ],
-            site,
-            s,
-          ),
-          busy: false,
-          alarms: [],
-        }),
-      );
-    }
-  }
-  return out;
-}
+// ── A range of days ──────────────────────────────────────────────────────────
 
 export interface BuildEventsOptions {
   /** First local date (in the location's zone). */
@@ -235,34 +282,27 @@ export interface BuildEventsOptions {
   days: number;
   settings: LocatedSettings;
   site: SiteInfo;
-  names?: NameEntry[];
 }
 
-/** Build every calendar event for a range of local dates. Pure and deterministic. */
-export function buildEvents(opts: BuildEventsOptions): CalEvent[] {
-  const names = opts.names ?? NAMES;
-  const hash = locationHash(opts.settings);
-  const out: CalEvent[] = [];
-  for (let i = 0; i < opts.days; i++) {
-    const date = addDays(opts.start, i);
-    const day = computeDay(date, opts.settings);
-    if (!day) continue; // never fail the whole feed for one bad day
-    const name = nameForDate(date, names, opts.site.anchorDate);
-    out.push(...eventsForDay({ date, day, name, s: opts.settings, site: opts.site, hash }));
-  }
-  return out.sort((a, b) => a.start.getTime() - b.start.getTime());
+/** Every calendar event for a range of local dates, in chronological order. Pure. */
+export function buildEvents({ start, days, settings: s, site }: BuildEventsOptions): CalEvent[] {
+  const hash = locationHash(s);
+  return Array.from({ length: days }, (_, i) => addDays(start, i)).flatMap((date) => {
+    const times = computeDay(date, s);
+    if (!times) return []; // never fail the whole feed for one bad day
+    const name = nameForDate(date, NAMES, site.anchorDate);
+    const day: Day = { date, times, name, hijri: hijriParts(date), s, site, hash };
+    return DAY_RULES.map((rule) => rule(day)).filter((e): e is CalEvent => e !== null);
+  });
 }
 
 /** The single event shown when a feed link is missing location data. */
 export function incompleteEvent(date: LocalDate, site: SiteInfo): CalEvent {
-  const start = new Date(Date.UTC(date.year, date.month - 1, date.day));
   return {
     uid: `incomplete-${toIsoDate(date)}@${site.domain}`,
     type: 'incomplete',
     date,
-    start,
-    end: new Date(start.getTime() + 86_400_000),
-    allDay: true,
+    time: { kind: 'allDay' },
     summary: 'Your prayer calendar link is incomplete',
     description: `Your link is incomplete. Set it up again at ${site.siteUrl}`,
     url: site.siteUrl,

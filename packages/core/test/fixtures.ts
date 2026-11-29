@@ -1,16 +1,15 @@
 import { DateTime } from 'luxon';
-import { decode, isLocated, type LocatedSettings, type SiteInfo } from '../src/index.js';
+import { SITE as CONFIG_SITE } from '../../../config/site.js';
+import {
+  decode,
+  isLocated,
+  type CalEvent,
+  type LocatedSettings,
+  type SiteInfo,
+} from '../src/index.js';
 
-export const SITE: SiteInfo = {
-  siteName: 'Aqimus Salah',
-  siteUrl: 'https://example.org',
-  domain: 'example.org',
-  anchorDate: '2027-01-01',
-  descriptionMode: 'full',
-  feedDaysBehind: 2,
-  feedDaysAhead: 180,
-  downloadDays: 365,
-};
+/** The real config, with the anchor date pinned so name expectations never move. */
+export const SITE: SiteInfo = { ...CONFIG_SITE, anchorDate: '2027-01-01' };
 
 export interface City {
   key: string;
@@ -68,7 +67,7 @@ export function cityQuery(c: City, extra = ''): string {
 }
 
 export function settingsFor(c: City, extra = ''): LocatedSettings {
-  const s = decode(cityQuery(c, extra)).settings;
+  const s = decode(cityQuery(c, extra));
   if (!isLocated(s)) throw new Error('not located');
   return s;
 }
@@ -80,4 +79,15 @@ export function localHHMM(d: Date, tz: string): string {
 export function minutesOfDay(d: Date, tz: string): number {
   const dt = DateTime.fromJSDate(d, { zone: tz });
   return dt.hour * 60 + dt.minute;
+}
+
+/** The start/end of a timed event (fails the test for an all-day one). */
+export function span(e: CalEvent): { start: Date; end: Date } {
+  if (e.time.kind !== 'timed') throw new Error(`${e.uid} is all-day`);
+  return e.time;
+}
+
+export function durationMinutes(e: CalEvent): number {
+  const { start, end } = span(e);
+  return (end.getTime() - start.getTime()) / 60_000;
 }

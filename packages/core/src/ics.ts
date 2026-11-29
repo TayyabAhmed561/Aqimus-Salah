@@ -68,11 +68,11 @@ export function trigger(minutesBefore: number): string {
 
 function eventLines(e: CalEvent, stamp: string): string[] {
   const lines = ['BEGIN:VEVENT', `UID:${e.uid}`, `DTSTAMP:${stamp}`];
-  if (e.allDay) {
+  if (e.time.kind === 'allDay') {
     lines.push(`DTSTART;VALUE=DATE:${formatDate(e.date)}`);
     lines.push(`DTEND;VALUE=DATE:${formatDate(addDays(e.date, 1))}`);
   } else {
-    lines.push(`DTSTART:${formatUtc(e.start)}`, `DTEND:${formatUtc(e.end)}`);
+    lines.push(`DTSTART:${formatUtc(e.time.start)}`, `DTEND:${formatUtc(e.time.end)}`);
   }
   lines.push(`SUMMARY:${escapeText(e.summary)}`);
   lines.push(`DESCRIPTION:${escapeText(e.description)}`);

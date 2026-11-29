@@ -51,14 +51,19 @@ export function localDateOf(instant: Date, tz: string): LocalDate {
   return { year: dt.year, month: dt.month, day: dt.day };
 }
 
-/** "Today" at a location, given the current instant (never read from the clock here). */
-export function todayIn(tz: string, now: Date): LocalDate {
-  return localDateOf(now, tz);
+export function addMinutes(instant: Date, minutes: number): Date {
+  return new Date(instant.getTime() + minutes * 60_000);
+}
+
+/** A wall-clock time with no date or zone attached. */
+export interface ClockTime {
+  hour: number;
+  minute: number;
 }
 
 /** Build an instant from a wall-clock time on a local date in a zone. */
-export function instantAt(d: LocalDate, hour: number, minute: number, tz: string): Date {
-  return DateTime.fromObject({ ...d, hour, minute }, { zone: tz }).toJSDate();
+export function instantAt(d: LocalDate, time: ClockTime, tz: string): Date {
+  return DateTime.fromObject({ ...d, ...time }, { zone: tz }).toJSDate();
 }
 
 /** True if the zone observes DST at that instant. */

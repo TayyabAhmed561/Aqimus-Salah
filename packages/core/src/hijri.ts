@@ -19,37 +19,9 @@ const formatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
  */
 export function hijriParts(d: LocalDate): HijriParts {
   const parts = formatter.formatToParts(new Date(Date.UTC(d.year, d.month - 1, d.day, 12)));
-  const num = (type: string) => {
-    const p = parts.find((x) => x.type === type);
-    return p ? parseInt(p.value, 10) : NaN;
-  };
-  return { year: num('year') || num('relatedYear'), month: num('month'), day: num('day') };
-}
-
-export const RAMADAN = 9;
-export const SHAWWAL = 10;
-export const DHUL_HIJJAH = 12;
-
-export function isRamadan(d: LocalDate): boolean {
-  return hijriParts(d).month === RAMADAN;
-}
-
-/** 13, 14 or 15 of the Hijri month ("white days"). */
-export function isWhiteDay(d: LocalDate): boolean {
-  const { day } = hijriParts(d);
-  return day >= 13 && day <= 15;
-}
-
-/**
- * Days on which voluntary fasting is not offered as a reminder: the two Eids
- * and the days of tashrīq (11–13 Dhul-Hijjah).
- * TODO(scholar review): confirm this list.
- */
-export function isNoFastReminderDay(d: LocalDate): boolean {
-  const h = hijriParts(d);
-  if (h.month === SHAWWAL && h.day === 1) return true;
-  if (h.month === DHUL_HIJJAH && h.day >= 10 && h.day <= 13) return true;
-  return false;
+  const num = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  return { year: num('year'), month: num('month'), day: num('day') };
 }
 
 export const HIJRI_MONTHS = [
@@ -67,6 +39,26 @@ export const HIJRI_MONTHS = [
   'Dhū al-Ḥijjah',
 ] as const;
 
-export function hijriMonthName(month: number): string {
-  return HIJRI_MONTHS[month - 1] ?? '';
+const RAMADAN = 9;
+const SHAWWAL = 10;
+const DHUL_HIJJAH = 12;
+
+export const isRamadan = (h: HijriParts) => h.month === RAMADAN;
+
+/** 13, 14 or 15 of the Hijri month ("white days"). */
+export const isWhiteDay = (h: HijriParts) => h.day >= 13 && h.day <= 15;
+
+/**
+ * Days that never get a voluntary-fast reminder: Ramadan itself, the two Eids
+ * and the days of tashrīq (11–13 Dhul-Hijjah).
+ * TODO(scholar review): confirm this list.
+ */
+export function isNoFastReminderDay(h: HijriParts): boolean {
+  if (isRamadan(h)) return true;
+  if (h.month === SHAWWAL && h.day === 1) return true;
+  return h.month === DHUL_HIJJAH && h.day >= 10 && h.day <= 13;
+}
+
+export function hijriLabel(h: HijriParts): string {
+  return `${h.day} ${HIJRI_MONTHS[h.month - 1] ?? ''}`;
 }

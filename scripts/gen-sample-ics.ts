@@ -14,20 +14,8 @@ import {
   parseIsoDate,
   serialize,
   toIsoDate,
-  type SiteInfo,
 } from '../packages/core/src/index.js';
-import * as site from '../config/site.js';
-
-const SITE: SiteInfo = {
-  siteName: site.SITE_NAME,
-  siteUrl: site.SITE_URL,
-  domain: site.DOMAIN,
-  anchorDate: site.ANCHOR_DATE,
-  descriptionMode: site.DESCRIPTION_MODE,
-  feedDaysBehind: site.FEED_DAYS_BEHIND,
-  feedDaysAhead: site.FEED_DAYS_AHEAD,
-  downloadDays: site.DOWNLOAD_DAYS,
-};
+import { SITE } from '../config/site.js';
 
 const START = '2027-02-01';
 const DAYS = 310; // → 2027-12-07
@@ -111,7 +99,7 @@ const fmt = (d: Date, tz: string) =>
   }).format(d);
 
 for (const s of SAMPLES) {
-  const settings = decode(s.query).settings;
+  const settings = decode(s.query);
   if (!isLocated(settings)) throw new Error(`bad sample ${s.file}`);
   const events = buildEvents({ start: parseIsoDate(START), days: DAYS, settings, site: SITE });
   const ics = serialize(events, {
