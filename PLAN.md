@@ -1,0 +1,556 @@
+# Aqimus Salah (Project Plan)
+
+> **For Claude Code:** This file is the source of truth for the project. Read it fully before writing code. Build in the phase order in [§14](#14-build-phases-and-acceptance-criteria). After each phase, run the tests and check that phase's acceptance criteria before moving on. When something here is marked **VERIFY**, confirm it against current documentation or by testing. Don't assume. Never invent religious content, hadith references or gradings (see [§10](#10-religious-content-rules-strict)).
+
+**Project name: Aqimus Salah** (أَقِيمُوا الصَّلَاة, "[all of you,] establish the prayer" — Qur'an 2:43 and elsewhere). Repo placeholder: `aqimus-salah`. Domain placeholder: `example.org`. Rename the domain in one place (`config/site.ts`) once a real one is chosen.
+
+The project name and the in-calendar phrase are deliberately different things: **Aqimus Salah** is the name of the project and its command to the user ("establish the prayer"); **"Meeting with your Rabb / Meeting with {Name of Allah}"** is the wording used inside the calendar event titles themselves (§7.2). Don't collapse the two — the command is what the project is called, the meeting framing is how each event is written.
+
+---
+
+## 1. Vision
+
+People treat work meetings as unmissable. They get reminders 30 and 10 minutes ahead, they show up on time, and they don't want to keep the boss waiting. Salah is a meeting with **the Lord of the worlds**, yet it's the one people most often delay or miss.
+
+This project puts each of the five daily prayers into the user's own calendar as a **meeting**, with reminders 30 and 10 minutes before. Each day's meetings are titled with one of the **99 Names of Allah**, so the user knows *who* they're about to meet and learns a new name every day:
+
+> **Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)**
+
+The event description adds an ayah, a short reminder before standing to pray, and an invitation to sit for two minutes after salām, with a link to a short reflection on that day's name.
+
+### Principles
+1. **The calendar reminder is the product.** Everything else (website extras, extension) is secondary and must never add friction to the main flow: *pick location → pick Asr → add to calendar*.
+2. **Free, open source, no accounts, no tracking, no ads, no subscription.**
+3. **Works in every major calendar app** through standard iCalendar (`.ics`) subscription feeds.
+4. **Accurate anywhere in the world**, including DST, high latitudes and southern-hemisphere seasons.
+5. **Respects differences between madhabs and calculation methods.** The user chooses; we don't impose.
+6. **Religious content is sourced and reviewed by a qualified scholar** before it goes live.
+
+---
+
+## 2. What users get (product scope)
+
+### In scope
+- **Calendar subscription feed** for any location, in any app that supports `.ics` (Google, Apple, Outlook, Proton, Fastmail, Thunderbird and others).
+- **Downloadable `.ics` file** as a fallback (a fixed 12-month snapshot that doesn't auto-update).
+- **Five daily prayers**, each a 15-minute event (adjustable from 10 to 20) with reminders at 30 and 10 minutes before.
+- **A daily name of Allah in every prayer title (always on, not optional).** The name changes once a day, and all five prayers that day share it. Names are numbered "Name N of 99".
+- **Optional extras** the user can toggle: Jumuʿah, Shurūq, Ishrāq/Ḍuḥā, Tahajjud, Ramadan, Sunnah fasts and Friday prep.
+- **Privacy options**: Private (default) or Public.
+- **Website** with the settings screen, setup guides, a page for each name, adhkār after salah, learn-the-salah, a Friday page, a travel page and a "What's new" page.
+- **Browser new-tab extension** (later phase).
+- **Slack/Teams status guide** (documentation only).
+
+### Out of scope (decided)
+- No mobile app.
+- No shareable daily image.
+- No accounts and no server-side storage of user data.
+- Masjid timetable integration only later, if a proper partnership comes up (see [§15](#15-future--maybe)).
+
+---
+
+## 3. Architecture overview
+
+```
+┌──────────────────────────┐       ┌──────────────────────────────┐
+│  apps/web (static site)  │       │  apps/feed (Cloudflare Worker)│
+│  Astro + TS              │       │  GET /feed.ics?...            │
+│  - settings screen ──────┼──────▶│  - parse + validate params    │
+│  - names / adhkar pages  │ link  │  - compute times (core)       │
+│  - setup guides          │       │  - build ICS (core)           │
+└────────────┬─────────────┘       │  - edge cache                 │
+             │                     └──────────────┬───────────────┘
+             │ imports                            │ imports
+             ▼                                    ▼
+      ┌───────────────────────────────────────────────────┐
+      │ packages/core (pure TypeScript, no I/O)           │
+      │ - settings schema + URL encode/decode             │
+      │ - prayer time calculation (adhan-js wrapper)      │
+      │ - name-of-the-day rotation                        │
+      │ - event builder (titles, descriptions, alarms)    │
+      │ - ICS serializer                                  │
+      └───────────────────────┬───────────────────────────┘
+                              │ reads
+                              ▼
+      ┌───────────────────────────────────────────────────┐
+      │ content/ (JSON + Markdown, single source of truth) │
+      │ names.json · adhkar.json · salah-steps.json · ...  │
+      └───────────────────────────────────────────────────┘
+```
+
+**Key idea:** `packages/core` is pure and deterministic, and it's shared by the feed, the website preview and the browser extension. Editing `content/` or `core` updates everything at once.
+
+### Tech stack
+| Concern | Choice | Notes |
+|---|---|---|
+| Language | TypeScript (strict) | |
+| Monorepo | pnpm workspaces | |
+| Prayer times | [`adhan`](https://github.com/batoulapps/adhan-js) (adhan-js) | MIT. Supports methods, madhab, high-latitude rules and sunnah times. **VERIFY** the current API. |
+| Dates/timezones | `luxon` | IANA zones, DST checks (`isInDST`), local-date math |
+| ICS output | `ical-generator` (or a small hand-written serializer) | Must support VALARM, CLASS, TRANSP and line folding. **VERIFY** it runs on Cloudflare Workers. If not, write a minimal RFC 5545 serializer in `core`. |
+| Hijri dates | `Intl.DateTimeFormat` with `-u-ca-islamic-umalqura` | For Ramadan and white days. No dependency needed. |
+| Feed hosting | Cloudflare Workers (free tier) | Edge cache via the Cache API |
+| Website | Astro (static) on Cloudflare Pages or GitHub Pages | Small client-side islands for the settings screen |
+| City search | GeoNames `cities15000` (CC BY 4.0), pre-processed into a compact JSON index | Includes IANA timezone per city. Searched client-side, so no geocoding API and no location data leaves the browser. |
+| Tests | Vitest | |
+| Lint/format | ESLint + Prettier | |
+| CI | GitHub Actions | Lint, test, build, and check content validity |
+
+---
+
+## 4. Repository structure
+
+```
+aqimus-salah/
+├─ PLAN.md                     ← this file
+├─ README.md
+├─ LICENSE                     ← MIT (code)
+├─ CONTENT_LICENSE.md          ← CC BY 4.0 (our written content) + third-party attributions
+├─ config/
+│  └─ site.ts                  ← name, domain, anchor date, feed window, URLs
+├─ content/
+│  ├─ names.json               ← 99 names (schema in §9)
+│  ├─ adhkar-after-salah.json
+│  ├─ salah-steps.json         ← learn-the-salah steps + du'as
+│  ├─ friday.json
+│  ├─ method-defaults.json     ← country → default calculation method
+│  └─ changelog.md             ← drives the "What's new" page
+├─ data/
+│  ├─ raw/                     ← downloaded GeoNames (gitignored)
+│  └─ cities.min.json          ← generated search index
+├─ scripts/
+│  ├─ build-cities.ts          ← GeoNames → cities.min.json
+│  ├─ validate-content.ts      ← schema + review-status checks
+│  └─ gen-sample-ics.ts        ← writes sample feeds for manual testing
+├─ packages/
+│  └─ core/
+│     ├─ src/
+│     │  ├─ settings.ts        ← Settings type, defaults, encode/decode, validation
+│     │  ├─ methods.ts         ← method mapping, Asr, Isha twilight, high-latitude rules
+│     │  ├─ times.ts           ← computeDay(date, settings) → PrayerDay
+│     │  ├─ names.ts           ← nameForDate(localDate) → Name
+│     │  ├─ hijri.ts           ← isRamadan, isWhiteDay, hijriParts
+│     │  ├─ events.ts          ← buildEvents(range, settings) → CalEvent[]
+│     │  ├─ text.ts            ← titles + description templates
+│     │  └─ ics.ts             ← serialize(CalEvent[], calMeta) → string
+│     └─ test/
+├─ apps/
+│  ├─ feed/                    ← Cloudflare Worker
+│  ├─ web/                     ← Astro site
+│  └─ extension/               ← MV3 new-tab extension (Phase 5)
+└─ .github/workflows/ci.yml
+```
+
+---
+
+## 5. Prayer time calculation
+
+### 5.1 How DST is handled (important)
+Prayer times follow the sun, not the clock. For each **local calendar date** at the location:
+1. Compute the prayer moments with adhan-js using the location's coordinates. adhan returns absolute `Date` instants.
+2. Write events to ICS as **UTC instants** (`DTSTART:20270314T170600Z`).
+3. The user's calendar app converts them to local time, applying DST automatically.
+
+This handles DST changes, the seasonal drift of a minute or two a day, and southern-hemisphere DST without special cases. The only places local timezone logic is needed:
+- deciding which local date an event belongs to (for the name rotation and Friday detection),
+- the Jumuʿah summer/winter time (a fixed *clock* time, so it must be built in the location's zone with Luxon, then converted to UTC),
+- formatting times on the website and in the extension.
+
+> Iterate over dates in the **location's** timezone (`DateTime.fromObject({...}, { zone: settings.tz })`), not the server's timezone. Workers run in UTC.
+
+### 5.2 Settings that affect times
+| Setting | Values | Default |
+|---|---|---|
+| `method` | `auto`, `isna`, `mwl`, `umm_al_qura`, `egyptian`, `karachi`, `dubai`, `qatar`, `kuwait`, `singapore`, `turkey`, `tehran`, `moonsighting`, `jafari` | `auto` (by country, see 5.3) |
+| `asr` | `standard` (Shāfiʿī/Mālikī/Ḥanbalī: shadow = 1× object) · `hanafi` (shadow = 2× object) | `standard` |
+| `isha` | `standard` · `later` (white twilight / *shafaq abyaḍ*) | `standard` |
+| `hlr` (high-latitude rule) | `auto`, `middle_of_night`, `seventh_of_night`, `twilight_angle` | `auto` (adhan's `HighLatitudeRule.recommended()` when latitude > 48°, else none). **VERIFY** the function name. |
+| `adj` | per-prayer minute offsets for fajr, sunrise, dhuhr, asr, maghrib, isha | all `0`, range −30…+30 |
+
+Implementation notes:
+- `jafari`: adhan may not ship a "Jafari" preset. Build custom params from `Other`: Fajr 16°, Isha 14°, Maghrib 4° below the horizon. **VERIFY** that adhan supports a Maghrib angle (the Tehran method uses one) and check these values against a published Jaʿfarī timetable.
+- `isha: later`: with `moonsighting`, use adhan's shafaq option (`abyad`). With other methods, raise the Isha angle to 18° if it's lower. **VERIFY** the adhan API for shafaq.
+- Asr maps to `Madhab.Shafi` or `Madhab.Hanafi` in adhan.
+
+### 5.3 Default method by country (`content/method-defaults.json`)
+Starting point. These are editable data, not code:
+
+| Countries | Default |
+|---|---|
+| CA, US | `isna` |
+| GB, IE | `moonsighting` |
+| SA | `umm_al_qura` |
+| AE | `dubai` |
+| QA | `qatar` |
+| KW | `kuwait` |
+| EG | `egyptian` |
+| PK, IN, BD, AF | `karachi` |
+| TR | `turkey` |
+| SG, MY, BN, ID | `singapore` |
+| IR | `tehran` |
+| everything else | `mwl` |
+
+The website must show the chosen method and make it easy to change. Note on the site: "Your local masjid may use a different method. Compare today's times with your masjid and adjust if needed."
+
+### 5.4 Sunnah times
+- **Shurūq** = sunrise (end of Fajr).
+- **Ishrāq** = sunrise + 20 minutes. (Clarify on the site that the Ḍuḥā window runs until shortly before Dhuhr.)
+- **Tahajjud** = start of the last third of the night (Maghrib → next Fajr). adhan has `SunnahTimes.lastThirdOfTheNight`. **VERIFY**.
+
+### 5.5 Edge cases that must be tested
+- DST changes in both directions: Toronto (2027-03-14, 2027-11-07), London (2027-03-28, 2027-10-31), Sydney (southern hemisphere).
+- No DST: Riyadh, Karachi, Jakarta.
+- Half-hour or unusual offsets: Kolkata (+5:30), Tehran (+3:30), Kathmandu (+5:45).
+- High latitude in summer: London, Edinburgh, Oslo, Reykjavik, Edmonton. Fajr and Isha must never be missing or NaN, and the high-latitude rule must apply.
+- Date line: Auckland, Apia.
+- Equator: Singapore, Nairobi, Quito.
+
+---
+
+## 6. Name-of-the-day rotation
+
+- All five prayers on the same **local date** share the same name.
+- `index = ((daysBetween(ANCHOR_DATE, localDate) % 99) + 99) % 99` → `names[index]` (number = index + 1).
+- `ANCHOR_DATE` lives in `config/site.ts`. Set it to the public launch date so day 1 = Ar-Raḥmān. Everyone in the world on the same local date sees the same name, which makes the "Today's name" page shareable.
+- Tahajjud and Shurūq use the name of the date they fall on. Tahajjud before Fajr uses that date's name, which works well: the night prayer introduces the day's name.
+- The list follows the commonly circulated order of 99 names (the Tirmidhi narration), beginning with Ar-Raḥmān and not counting "Allah" itself. See §10 for the scholarly note required on the site.
+- Decision logged: change daily, not per prayer. Five repetitions a day helps people remember.
+
+---
+
+## 7. Calendar events
+
+### 7.1 Event types
+| Event | When | Default | Length | Reminders | Busy? |
+|---|---|---|---|---|---|
+| Fajr, Dhuhr, Asr, Maghrib, Isha | prayer start (adhan time) | **always on** | `len` (default 15, range 10–20, step 5) | user's reminder settings | user setting (default Busy) |
+| Jumuʿah (replaces Dhuhr on Fridays) | user's masjid time | on | 45 min | user's reminder settings | Busy |
+| Shurūq · Fajr time ends | sunrise | off | 5 min | none | Free |
+| Ishrāq / Ḍuḥā | sunrise + 20 min | off | `len` | 10 min only | Free |
+| Tahajjud | last third of night | off | `len` | none (alarm at start only) | Free |
+| Suhoor ends | Fajr, Ramadan only | on | 5 min | 30 min | Free |
+| Iftar | Maghrib, Ramadan only | on | merged into Maghrib (see 7.3) | n/a | n/a |
+| Sunnah fast reminder | evening before (at Isha) on Sun/Wed and before 13–15 Hijri | off | all-day note | none | Free |
+| Friday prep | Thursday after Maghrib | off | 5 min | none | Free |
+
+### 7.2 Titles (names always present)
+Format: `{Prayer} · Meeting with {Name}`
+
+Title style setting (`ts`):
+- `meaning` (default): `Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)`
+- `name`: `Dhuhr · Meeting with Ar-Raḥmān`
+- `arabic`: `Dhuhr · Meeting with الرَّحْمَٰن (Ar-Raḥmān)`
+
+**There is no option to remove the name.** Keep titles short enough that the prayer name and the divine name show first in phone notifications.
+
+Other titles:
+- `Jumuʿah · Meeting with {Name}`
+- `Shurūq · Fajr time ends`
+- `Ishrāq · Meeting with {Name}`
+- `Tahajjud · Meeting with {Name} in the last third of the night`
+- Ramadan: Maghrib title becomes `Maghrib · Iftar · Meeting with {Name}`, and Fajr gets a separate `Suhoor ends` marker event.
+
+### 7.3 Description template (plain text; keep under ~900 characters)
+```
+Your next meeting is with your Rabb.
+
+{Arabic name} · Name {N} of 99
+{Transliteration}: {Meaning}
+
+"{Ayah translation}" ({Surah name} {s}:{a})
+
+Before you stand: {beforeYouStand}
+
+After salām: stay seated for two minutes →
+{SITE}/names/{slug}
+
+Adhkār after salah → {SITE}/adhkar
+Times for {City label} · Travelling? → {SITE}/travel
+Edit my calendar settings → {SITE}/?{currentParams}
+```
+- Write this as one template in `core/text.ts` so changes apply everywhere.
+- If a name has no verified ayah yet (`ayah: null`), leave that line out. Never make one up.
+- Jumuʿah adds: `Jumuʿah time is the one you entered. Check with your masjid.`
+
+### 7.4 ICS details (RFC 5545)
+- `VCALENDAR` headers: `PRODID`, `VERSION:2.0`, `CALSCALE:GREGORIAN`, `METHOD:PUBLISH`, `X-WR-CALNAME:Salah · Meeting with your Rabb ({City})`, `X-WR-CALDESC`, `REFRESH-INTERVAL;VALUE=DURATION:PT12H`, `X-PUBLISHED-TTL:PT12H`.
+- **Stable UIDs**: `{yyyy-mm-dd}-{eventType}-{locHash}@{domain}`. When the feed updates, events are replaced instead of duplicated. `locHash` = a short hash of the rounded lat/lng plus the method, so two subscriptions to different cities don't collide.
+- `DTSTART`/`DTEND` as UTC (`Z`).
+- `SUMMARY`, `DESCRIPTION`, `URL` (the name's page).
+- `CLASS:PRIVATE` or `CLASS:PUBLIC` (see §8).
+- `TRANSP:OPAQUE` (Busy) or `TRANSP:TRANSPARENT` (Free).
+- One `VALARM` per enabled reminder: `ACTION:DISPLAY`, `TRIGGER:-PT30M` and `-PT10M` (`TRIGGER:PT0M` for "at prayer time"), `DESCRIPTION` = the title.
+- Fold lines at 75 octets, escape commas, semicolons and backslashes, and use CRLF line endings.
+- `Content-Type: text/calendar; charset=utf-8`.
+
+### 7.5 Feed window and size
+- **Subscription feed**: rolling window from today − 2 days to today + `FEED_DAYS_AHEAD` (start with 180 days). Because it refreshes, it never runs out.
+- **Download file**: today → +365 days.
+- **VERIFY** Google Calendar's limit on subscribed feed size. 180 days × ~6 events × ~1 KB is about 1 MB. If it's too big, shorten descriptions in the feed (keep the links) or reduce the window. Make `FEED_DAYS_AHEAD` and `DESCRIPTION_MODE` (`full`/`compact`) easy to change in config.
+
+---
+
+## 8. Privacy modes (what coworkers see)
+
+Correction to an earlier idea: an event has **one** title for everyone who can see it, so a "Simple" mode where coworkers see a short title while the owner sees the full name isn't possible. There are two modes:
+
+| Mode | ICS | Coworkers see | Default |
+|---|---|---|---|
+| **Private** | `CLASS:PRIVATE` | "Busy" | ✅ |
+| **Public** | `CLASS:PUBLIC` | the full title and description (a quiet form of dawah) | |
+
+Plus **Show as**: Busy (`OPAQUE`, default) or Free (`TRANSPARENT`).
+
+The settings screen shows a live preview of exactly what a coworker sees.
+
+**VERIFY and document** (this goes on the setup pages):
+- Whether each app honors `CLASS` from a *subscribed* feed (Google especially).
+- Subscribed calendars usually **don't** count toward work free/busy in Google Workspace or Outlook. Anyone who wants coworkers' scheduling tools to see them as busy must **import the downloaded `.ics` into their main work calendar** instead. The trade-off: that copy doesn't auto-update, so they'll need to re-import yearly. Explain this clearly on the site.
+
+---
+
+## 9. Settings and the subscription URL (no accounts)
+
+All settings are encoded in the feed URL. The server stores nothing.
+
+### 9.1 Settings schema (`core/settings.ts`)
+| Param | Meaning | Values / format | Default |
+|---|---|---|---|
+| `v` | settings version | integer | `1` |
+| `lat`, `lng` | location | rounded to **2 decimals** (~1 km) for privacy and cache hits | required |
+| `tz` | IANA timezone | e.g. `America/Toronto` | required |
+| `loc` | display label | e.g. `Toronto, ON` (≤ 60 chars) | required |
+| `cc` | country code | ISO-3166 alpha-2 | required (for `auto` method) |
+| `m` | method | see §5.2 | `auto` |
+| `asr` | Asr | `std` · `han` | `std` |
+| `isha` | Isha twilight | `std` · `late` | `std` |
+| `hlr` | high-latitude rule | `auto` · `mid` · `sev` · `ang` | `auto` |
+| `adj` | offsets | `f,s,d,a,m,i` ints, e.g. `0,0,2,0,3,0` | `0,0,0,0,0,0` |
+| `j` | Jumuʿah time | `HH:MM` (24h) or empty = use Dhuhr time with a "check your masjid" note | empty |
+| `js` | Jumuʿah summer time | `HH:MM`, used when the date is in DST at `tz` | empty |
+| `jo` | Jumuʿah on | `1`/`0` | `1` |
+| `x` | extras | letters: `s` Shurūq, `i` Ishrāq, `t` Tahajjud, `r` Ramadan, `f` Sunnah fasts, `k` Friday prep | `r` |
+| `rem` | reminders | comma list of minutes: `30,10` (`0` = at start) | `30,10` |
+| `len` | event length | `10` · `15` · `20` | `15` |
+| `vis` | visibility | `pri` · `pub` | `pri` |
+| `busy` | show as busy | `1`/`0` | `1` |
+| `ts` | title style | `meaning` · `name` · `arabic` | `meaning` |
+| `lang` | content language | `en` (more later) | `en` |
+
+- `decode()` must be forgiving: unknown params are ignored and invalid values fall back to defaults. A feed must **never** fail because of a bad param. If `lat`/`lng`/`tz` are missing, return a small valid calendar with one event saying "Your link is incomplete. Set it up again at {SITE}".
+- `encode()` leaves out params that equal their defaults, to keep links short.
+- **New features default to off for existing links**, so nobody's calendar changes unexpectedly. Exception: improvements to content or wording, which apply to everyone.
+
+### 9.2 Feed endpoints (`apps/feed`)
+- `GET /feed.ics?{params}`: subscription feed.
+- `GET /download.ics?{params}`: 12-month snapshot with `Content-Disposition: attachment`.
+- `GET /preview.json?{params}`: today's computed times and name (used by the settings preview and the extension if needed; the site can also compute locally with `core`).
+- Caching: normalize the params, use that as the Cache API key, and send `Cache-Control: public, max-age=21600`. Output is deterministic for a given (params, date).
+- No logging of query strings beyond what Cloudflare does by default. Write this in the privacy note.
+
+### 9.3 "Add to calendar" links (**VERIFY each URL format**)
+- **Google**: `https://calendar.google.com/calendar/render?cid=` + `encodeURIComponent('webcal://…/feed.ics?…')`, then the reminder setup step (§11).
+- **Apple**: `webcal://…/feed.ics?…`
+- **Outlook.com / Microsoft 365**: `https://outlook.live.com/calendar/0/addfromweb?url=…&name=…` (and the `outlook.office.com` equivalent for work accounts).
+- **Copy link** button for any other app.
+- **Download .ics** button.
+
+---
+
+## 10. Religious content rules (strict)
+
+These rules apply to every file in `content/`:
+
+1. **Never invent** hadith, hadith gradings, ayah references, scholar quotes or "virtues" of acts. If a source can't be verified, write `"TODO: needs source"` and set `reviewStatus: "draft"`.
+2. Every name entry, dhikr and du'a has a `sources` array (Qur'an `surah:ayah`, or hadith collection + number + grading as stated by a named grader).
+3. Every entry has `reviewStatus`: `"draft"` | `"reviewed"` and `reviewedBy`. **The feed shows only the name, meaning and number until the entry is `reviewed`.** The ayah, "before you stand" and the link to the reflection appear only after review. CI warns about draft entries.
+4. **Qur'an Arabic text**: use the Tanzil text (verbatim, unmodified, with attribution as required by its license). **VERIFY** the license terms.
+5. **Qur'an translation**: choose one whose license allows reuse (**VERIFY**). Don't copy Saheeh International or other copyrighted translations without permission. Until a translation is chosen, `ayah.translation` stays empty and the line is left out.
+6. The **99 names list**: the website explains that the commonly circulated list comes from a narration in Tirmidhi, that scholars have discussed whether the listing itself is part of the hadith, and that Allah's names aren't limited to 99.
+7. **Friday salawat**: present "send abundant salawat on Friday" with its sourced hadith. If "40 salawat" is shown, it needs a verified source; otherwise leave the specific number out.
+8. The site credits the reviewing scholar(s) on `/about`.
+
+Claude Code may write **draft** reflections and "before you stand" lines to fill in the structure, but each must be clearly marked `reviewStatus: "draft"` and must not cite sources it can't verify.
+
+### 10.1 `content/names.json` schema
+```jsonc
+{
+  "number": 1,
+  "slug": "ar-rahman",
+  "arabic": "الرَّحْمَٰن",
+  "transliteration": "Ar-Raḥmān",
+  "meaning": "The Most Merciful",
+  "meaningLong": "The One whose mercy encompasses all creation",
+  "ayah": {                       // null if not yet verified
+    "ref": "7:156",
+    "surah": "Al-Aʿrāf",
+    "arabic": "…",                // Tanzil text
+    "translation": "",            // empty until licensed translation chosen
+    "translationSource": ""
+  },
+  "beforeYouStand": "You are about to meet the One whose mercy came before His anger. Bring the thing you feel worst about.",
+  "reflection": "markdown, ~2-minute read",
+  "dua": { "arabic": "", "transliteration": "", "translation": "", "source": "" },
+  "action": "One small thing to do today that reflects this name.",
+  "sources": [{ "type": "quran", "ref": "7:156" }],
+  "reviewStatus": "draft",
+  "reviewedBy": null,
+  "translations": { }             // future: { "ur": {...}, "ar": {...} }
+}
+```
+`scripts/validate-content.ts` checks: exactly 99 entries, numbers 1–99 unique, slugs unique, required fields present, Arabic text non-empty, and lists draft entries.
+
+### 10.2 Other content files
+- `adhkar-after-salah.json`: the core sequence after the obligatory prayers (istighfār ×3, *Allāhumma anta-s-salām…*, Āyat al-Kursī, tasbīḥ/taḥmīd/takbīr counts, etc.). Each item has Arabic, transliteration, translation, count, sources and reviewStatus.
+- `salah-steps.json`: step-by-step salah for new Muslims (position, what's said, Arabic, transliteration, translation, audio file reference). Note where madhabs differ instead of picking one silently.
+- `friday.json`: Surah al-Kahf, salawat, du'a hour, ghusl. Sourced.
+
+---
+
+## 11. Platform behaviour and setup guides
+
+Each gets a page at `/setup/{platform}` with a short GIF or screenshots. **VERIFY all of these by real testing before launch.** Expected behaviour:
+
+| App | Subscribe | Uses our reminders? | Notes for the guide |
+|---|---|---|---|
+| **Google Calendar** | Web only: Settings → Add calendar → From URL (or our `cid` link). Android has no subscribe UI. | **Usually no.** Google tends to ignore VALARM in subscribed/imported calendars. | Required step: open the new calendar's settings → Event notifications → add 30 min and 10 min. Refresh can take up to ~24 h. |
+| **Apple Calendar** (iOS/macOS) | One tap on `webcal://` | Yes, if "Remove Alerts" is off | Tell users to leave "Remove Alerts" unchecked. Set auto-refresh to "Every hour" or "Every day". |
+| **Outlook** (web/desktop/mobile) | "Subscribe from web" | Partly. Outlook supports **one** reminder per event. | Settings screen offers a choice of 30 or 10 when Outlook is chosen. **VERIFY** whether subscribed feeds' alarms are honored. |
+| Proton, Fastmail, Thunderbird, others | Standard URL subscription | Usually yes | Generic guide plus the copy-link button |
+| Samsung Calendar | Through a synced Google account | Same as Google | Link to the Google guide |
+
+---
+
+## 12. Website (`apps/web`)
+
+### 12.1 Pages
+| Route | Purpose |
+|---|---|
+| `/` | Hero ("You never miss a meeting with your boss. Don't miss this one.") plus the **settings screen** (§12.2). If a query string is present, settings are prefilled (this is where "Edit my calendar settings" lands). |
+| `/today` | Today's name, big and beautiful, with a link to its page |
+| `/names` | All 99 names, numbered, with progress ("Today: 37 of 99") |
+| `/names/[slug]` | Arabic, transliteration, meaning, ayah, ~2-minute reflection, du'a, one action, sources, review credit. Designed to be read sitting in the spot you prayed in: calm, distraction-free, large type, dark mode. |
+| `/adhkar` | Adhkār after salah, with optional tap counters (state in memory only) |
+| `/learn-salah` | Step-by-step salah and du'as with audio, for new Muslims and kids |
+| `/friday` | Surah al-Kahf, salawat, Friday sunnah |
+| `/travel` | Uses the browser's location to show today's local times, offers a temporary travel feed, and explains how to hide the home calendar while away. Links to an explanation of shortening and combining prayers while travelling, noting madhab differences. |
+| `/setup/google`, `/setup/apple`, `/setup/outlook`, `/setup/other` | Setup guides (§11) |
+| `/slack-teams` | Guide to showing "In a meeting with my Rabb" status. **VERIFY**: Slack's Google Calendar/Outlook apps set status only from the *primary* calendar, so users need the imported `.ics` in their main calendar for this. |
+| `/whats-new` | Rendered from `content/changelog.md`. New optional features are announced here with a "Turn it on" button that opens the settings screen. |
+| `/about` | Mission, open source, privacy statement, scholar credits, attributions (GeoNames, Tanzil, adhan-js, translation source) |
+
+### 12.2 Settings screen (main flow)
+Rule: most people only touch **location** and **Asr**. Everything else has a default.
+
+1. **Location**: search box (client-side search of `cities.min.json`, matching on city, region and country, ranked by population) or a "Use my location" button (`navigator.geolocation` + `Intl.DateTimeFormat().resolvedOptions().timeZone`, nearest city for the label). Shows: `Method: ISNA (recommended for Canada) · Change`.
+2. **Prayer times**
+   - Asr: segmented control `Standard | Hanafi` (on the main screen)
+   - **Advanced** (collapsed): method dropdown, Isha twilight, high-latitude rule, per-prayer ± minute adjustments
+3. **On my calendar** (toggles): Jumuʿah (on, with time field and optional summer time), Shurūq (off), Ishrāq/Ḍuḥā (off), Tahajjud (off), Ramadan suhoor and iftar (on), Sunnah fasts (off), Friday prep (off). The five daily prayers are listed as always on, not toggleable.
+4. **Reminders**: 30 min (on), 10 min (on), at prayer time (off), event length slider 10/15/20.
+5. **Title style**: with meaning (default) / name only / with Arabic. *(Names are always shown. There's no off switch.)*
+6. **What coworkers see**: `Private | Public` and Show as `Busy | Free`, with a live preview.
+7. **Live preview panel**: today's events with real computed times (using `core` in the browser), the reminders, and what a coworker sees.
+8. **Add buttons**: Add to Google · Add to Apple · Add to Outlook · Copy link · Download .ics. After Google, show the reminder setup step inline.
+
+Design: calm, minimal, respectful. Large Arabic typography (an open-licensed Arabic font such as Amiri or Noto Naskh Arabic), dark mode, fully accessible (keyboard, screen-reader labels, contrast), fast on cheap phones, and no third-party trackers or analytics. If analytics are ever added, use a cookieless, aggregate-only tool.
+
+---
+
+## 13. Travel handling
+
+Problem: events are fixed moments in time calculated for the home city. A traveller's calendar shows them at the right *moment* in the wrong *place* (a Toronto Dhuhr shows at 5 PM in London).
+
+Solution:
+1. Every description includes `Times for {City} · Travelling? → {SITE}/travel`.
+2. `/travel` detects the current location, shows local times, and creates a **travel feed** link (same settings, new location). The calendar name includes "(Travel)" so it's easy to hide.
+3. The guide explains: subscribe to the travel feed, hide the home calendar while away, and unhide it on return.
+4. The browser extension (Phase 5) detects a timezone change and prompts: "Looks like you're travelling. Update your times?"
+
+---
+
+## 14. Build phases and acceptance criteria
+
+### Phase 0: Scaffolding
+- pnpm monorepo, TypeScript strict, ESLint/Prettier, Vitest, CI workflow.
+- `config/site.ts` with placeholders.
+- **Done when:** `pnpm i && pnpm test && pnpm build` pass in CI on an empty skeleton.
+
+### Phase 1: Core engine (`packages/core`)
+- `settings.ts` (schema, defaults, encode/decode, validation) with round-trip tests.
+- `methods.ts` + `times.ts` using adhan-js. Tests for every edge case in §5.5.
+- `names.ts` rotation with tests: anchor date → #1, +98 days → #99, +99 days → #1, the same name for all prayers on a date, correct across DST changes.
+- `hijri.ts`: Ramadan and white-day detection with Umm al-Qura. Note on the site that local moon sighting may differ by a day.
+- `events.ts` + `text.ts`: all event types, Jumuʿah replacing Dhuhr on Fridays, summer Jumuʿah when DST is in effect, Ramadan title changes, the rule that draft content only shows name, meaning and number.
+- `ics.ts`: valid RFC 5545 output with stable UIDs. Validate with an ICS parser in tests (e.g. `node-ical`) and by hand with an online validator.
+- `content/names.json` with all 99 entries (number, slug, Arabic, transliteration, meaning filled; the rest draft/TODO) + `validate-content.ts`.
+- `scripts/gen-sample-ics.ts` writes sample feeds for Toronto (Standard and Hanafi), Kitchener, London, Riyadh, Jakarta, Oslo and Sydney to `samples/`.
+- **Done when:** all tests pass; sample `.ics` files import cleanly into Apple Calendar and Google Calendar with correct local times on DST-change days; Hanafi Asr is later than Standard every day; no NaN or missing times at high latitudes.
+
+### Phase 2: Feed service (`apps/feed`)
+- Worker with `/feed.ics`, `/download.ics` and `/preview.json`, plus caching and the forgiving decode.
+- `wrangler` config and a deploy script.
+- **Done when:** subscribing to a deployed feed URL works in Google, Apple and Outlook; editing a name's text in `content/` and redeploying updates existing subscribers' events (same UIDs, no duplicates) after the app's refresh; response time from cache < 100 ms.
+
+### Phase 3: Website MVP (`apps/web`)
+- `scripts/build-cities.ts` (GeoNames → `cities.min.json`, cities with population ≥ 15,000, fields: name, ascii name, admin1, country, lat, lng, tz, population; target < 1.5 MB gzipped, or split by first letter).
+- Settings screen with live preview, Add buttons, setup guides, `/today`, `/names`, `/names/[slug]`, `/travel`, `/whats-new` and `/about`.
+- **Done when:** someone new to it can go from landing page to subscribed calendar in under 60 seconds on a phone; Lighthouse ≥ 95 for performance and accessibility; no third-party requests besides fonts (self-host the fonts if possible).
+
+### Phase 4: Content and extras pages
+- `/adhkar`, `/learn-salah` (with audio), `/friday`, `/slack-teams`.
+- Content review workflow: a `REVIEW.md` checklist for the scholar; the review status shows on each page.
+- **Done when:** all 99 names are `reviewed` (this depends on the scholar, not code) and the feed automatically shows the full descriptions for reviewed names.
+
+### Phase 5: Browser new-tab extension (`apps/extension`)
+- Manifest V3, Chrome + Firefox.
+- Setup: paste your feed link (or open the extension from the website, which passes settings).
+- New tab shows: today's name (Arabic, transliteration, meaning, number), the next prayer and a countdown, and today's five times. Calculated locally with `core`, works offline, no network calls except opening our pages.
+- Detects timezone changes and offers the travel prompt.
+- **Done when:** the extension passes store review requirements, and its times match the feed for the same settings.
+
+### Phase 6: Launch checklist
+- [ ] All the **VERIFY** items in this file have been checked and the results written into the relevant section.
+- [ ] Real-device tests: iPhone, Mac, Android with Google Calendar, Google web, Outlook web, Outlook desktop, Outlook mobile.
+- [ ] Reminders fire at 30 and 10 minutes on each platform (following the setup guide).
+- [ ] DST change spot checks done in a live calendar.
+- [ ] Private mode shows "Busy" to a second test account.
+- [ ] Scholar review complete; credits on `/about`.
+- [ ] Licenses and attributions in place.
+- [ ] README explains how to contribute translations and content corrections.
+
+---
+
+## 15. Future / maybe
+- **Masjid timetables**: let a masjid submit its iqamah timetable (CSV template), or partner with an existing network such as Mawaqit if an official, permitted integration is possible. Never scrape. Location-based calculation stays the core.
+- **Translations** of the content: Urdu, Arabic, Turkish, Malay/Indonesian, French, Bengali, Somali. Contributed through PRs to `content/`.
+- **Google OAuth "write directly to my calendar"** option, which would allow per-event reminders on Google without manual setup (requires Google app verification).
+- **Change the name at Maghrib** (Islamic day boundary) instead of at midnight: considered and rejected for v1 because it's confusing in a Gregorian calendar. Revisit if users ask.
+
+---
+
+## 16. Decisions log
+| Decision | Choice | Why |
+|---|---|---|
+| Subscription vs import | Subscription first, download as fallback | Updates reach everyone automatically; never runs out |
+| Name rotation | Daily, shared by all prayers that day, synced worldwide | Five repetitions a day helps memory; shared "today's name" |
+| Name in title | **Always on, no option to turn off** | The core idea of the product |
+| Event length | 15 min default (10–20) | Takes little calendar space; realistic for salah |
+| Privacy default | Private | A user's faith practice is theirs to share |
+| "Simple" coworker mode | Dropped | Not technically possible: one title per event |
+| Shurūq | Labelled "Fajr time ends", not a prayer | Accuracy for new Muslims |
+| Location data | Rounded to ~1 km, never stored | Privacy |
+| City search | Static GeoNames index, client-side | No API costs, no location sent to a server |
+| Mobile app, share image | Not doing | Keep focus on the calendar |
+| Content | Scholar-reviewed before it shows in feeds | Trust and accuracy |
+| Project name | **Aqimus Salah** (أَقِيمُوا الصَّلَاة, "establish the prayer," Qur'an 2:43) | The Qur'an's own command, addressed to everyone (plural), rather than a descriptive English name. Kept distinct from the in-event wording "Meeting with your Rabb / Meeting with {Name}" (§7.2), which stays as-is. |
+
+---
+
+## 17. Instructions for Claude Code
+1. Start with **Phase 0 → Phase 1**. Don't start the website until the core engine's tests pass and the sample `.ics` files have been imported and checked.
+2. Keep `packages/core` pure: no network, no file system, no `Date.now()` inside functions (pass `now` in), so everything is deterministic and testable.
+3. For every **VERIFY** item: check the current docs or test it, then update this file with what you found (add a short "Verified: …" note under the item).
+4. Follow §10 strictly. When unsure about any religious content, leave a `TODO` and mark it `draft`. Don't guess.
+5. Commit in small, well-described steps. Keep `content/changelog.md` updated with user-facing changes.
+6. Ask the project owner before changing anything in the Decisions log (§16).
