@@ -20,5 +20,11 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+        env:
+          TZ: UTC # Workers run in UTC
+      - name: Test with a far-from-UTC server timezone
+        run: pnpm test
+        env:
+          TZ: Pacific/Kiritimati
       - run: pnpm validate:content
       - run: pnpm build

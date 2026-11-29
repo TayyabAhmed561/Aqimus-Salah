@@ -2,4 +2,7 @@
 
 ## Unreleased
 
-- Core engine: prayer times, the daily name of Allah, and calendar feed generation.
+- Core engine: prayer times for any location (13 calculation methods, Standard and Hanafi Asr,
+  high-latitude rules), the daily name of Allah in every prayer title, and calendar feed generation.
+- Optional extras: Jumuʿah (with a summer time), Shurūq, Ishrāq, Tahajjud, Ramadan suhoor and iftar,
+  sunnah fast reminders and Friday prep.

@@ -89,6 +89,12 @@ The event description adds an ayah, a short reminder before standing to pray, an
 | Dates/timezones | `luxon` | IANA zones, DST checks (`isInDST`), local-date math |
 | ICS output | `ical-generator` (or a small hand-written serializer) | Must support VALARM, CLASS, TRANSP and line folding. **VERIFY** it runs on Cloudflare Workers. If not, write a minimal RFC 5545 serializer in `core`. |
 | Hijri dates | `Intl.DateTimeFormat` with `-u-ca-islamic-umalqura` | For Ramadan and white days. No dependency needed. |
+
+> **Verified (2026-11-29, Phase 1):**
+> - **adhan 4.4.6**: the API matches this plan. It has `CalculationMethod.{MuslimWorldLeague, Egyptian, Karachi, UmmAlQura, Dubai, MoonsightingCommittee, NorthAmerica, Kuwait, Qatar, Singapore, Tehran, Turkey, Other}`, `Madhab.{Shafi,Hanafi}`, `HighLatitudeRule`, `Shafaq`, `SunnahTimes`, `PolarCircleResolution` and `CalculationParameters(method, fajrAngle, ishaAngle, ishaInterval, maghribAngle)`. **Gotcha:** `PrayerTimes` reads the *runtime-local* Y/M/D of the `Date` passed in and computes the solar day for that date. `core/times.ts` therefore builds the date with the local constructor, and it re-picks the adhan date when Dhuhr lands on a neighbouring local date. Without that fix, Apia (UTC+13) is off by one day. Tests pass with the server running in UTC, Pacific/Kiritimati, America/Los_Angeles and Asia/Kathmandu.
+> - **ICS**: I wrote a minimal RFC 5545 serializer (`core/ics.ts`) instead of using `ical-generator`. It has no runtime dependency, so it runs on Workers by construction. It covers VALARM, CLASS, TRANSP, UTF-8-safe 75-octet folding, escaping and CRLF. Its output round-trips through `node-ical` in the tests.
+> - **Accuracy spot check**: Toronto (ISNA, Standard and Hanafi, 2027-03-14 and 2027-06-21) and Riyadh (Umm al-Qura, 2027-06-21) match the independent AlAdhan API within 0–2 min. The reference values are kept in `test/times.test.ts`.
+> - **Hijri**: `Intl` Umm al-Qura works in Node 22 (Ramadan 1448 = 2027-02-08 → 03-08). **VERIFY in Phase 2** that the Workers runtime supports the `islamic-umalqura` calendar.
 | Feed hosting | Cloudflare Workers (free tier) | Edge cache via the Cache API |
 | Website | Astro (static) on Cloudflare Pages or GitHub Pages | Small client-side islands for the settings screen |
 | City search | GeoNames `cities15000` (CC BY 4.0), pre-processed into a compact JSON index | Includes IANA timezone per city. Searched client-side, so no geocoding API and no location data leaves the browser. |
@@ -172,6 +178,11 @@ Implementation notes:
 - `isha: later`: with `moonsighting`, use adhan's shafaq option (`abyad`). With other methods, raise the Isha angle to 18° if it's lower. **VERIFY** the adhan API for shafaq.
 - Asr maps to `Madhab.Shafi` or `Madhab.Hanafi` in adhan.
 
+> **Verified (Phase 1):**
+> - `HighLatitudeRule.recommended(coords)` exists. It returns `SeventhOfTheNight` when latitude > 48, otherwise `MiddleOfTheNight`. adhan has no "none" option: `MiddleOfTheNight` is its default and acts only as a safety bound, so it makes no difference at low latitudes. `recommended()` only checks northern latitudes, so core passes `|lat|`. `PolarCircleResolution.AqrabBalad` is also set, so places inside the polar circles (e.g. Tromsø at midsummer) still get times.
+> - `maghribAngle` is supported (Tehran uses 4.5°). `jafari` = `new CalculationParameters('Other', 16, 14, 0, 4)`. **Still to do:** compare against a published Jaʿfarī timetable.
+> - `isha: later`: `params.shafaq = Shafaq.Abyad`, which adhan applies **only** to `MoonsightingCommittee`. Other angle-based methods have the Isha angle raised to 18°. Interval-based methods (Umm al-Qura, Qatar) are left unchanged.
+
 ### 5.3 Default method by country (`content/method-defaults.json`)
 Starting point. These are editable data, not code:
 
@@ -196,6 +207,7 @@ The website must show the chosen method and make it easy to change. Note on the 
 - **Shurūq** = sunrise (end of Fajr).
 - **Ishrāq** = sunrise + 20 minutes. (Clarify on the site that the Ḍuḥā window runs until shortly before Dhuhr.)
 - **Tahajjud** = start of the last third of the night (Maghrib → next Fajr). adhan has `SunnahTimes.lastThirdOfTheNight`. **VERIFY**.
+  > **Verified:** `new SunnahTimes(prayerTimes).lastThirdOfTheNight` = Maghrib + ⅔ × (next day's Fajr − Maghrib). Core uses the previous day's Maghrib, so date D's Tahajjud is the night that ends at D's Fajr.
 
 ### 5.5 Edge cases that must be tested
 - DST changes in both directions: Toronto (2027-03-14, 2027-11-07), London (2027-03-28, 2027-10-31), Sydney (southern hemisphere).
@@ -232,6 +244,11 @@ The website must show the chosen method and make it easy to change. Note on the 
 | Iftar | Maghrib, Ramadan only | on | merged into Maghrib (see 7.3) | n/a | n/a |
 | Sunnah fast reminder | evening before (at Isha) on Sun/Wed and before 13–15 Hijri | off | all-day note | none | Free |
 | Friday prep | Thursday after Maghrib | off | 5 min | none | Free |
+
+> **Implementation notes (Phase 1). Scholar review needed for the second point:**
+> - The sunnah-fast note is an all-day event on the day *before* the fast (Sunday for Monday, Wednesday for Thursday, and the day before each of 13–15).
+> - No fast note is created when the fast day falls in Ramadan, on Eid al-Fitr, on 10 Dhul-Ḥijjah or on the days of tashrīq (11–13 Dhul-Ḥijjah). This means there's no "white day 13" reminder in Dhul-Ḥijjah. The list lives in `core/hijri.ts` (`isNoFastReminderDay`).
+> - Friday prep starts at Maghrib + event length + 5 min, so it doesn't overlap the Maghrib event.
 
 ### 7.2 Titles (names always present)
 Format: `{Prayer} · Meeting with {Name}`
@@ -271,10 +288,12 @@ Edit my calendar settings → {SITE}/?{currentParams}
 - Write this as one template in `core/text.ts` so changes apply everywhere.
 - If a name has no verified ayah yet (`ayah: null`), leave that line out. Never make one up.
 - Jumuʿah adds: `Jumuʿah time is the one you entered. Check with your masjid.`
+- **Measured (Phase 1):** the fixed parts of the template plus the edit link take ~550 characters. To stay near 900, reviewed content is limited to an ayah translation ≤ 160 characters and "before you stand" ≤ 140 (`CONTENT_LIMITS`, enforced by `validate-content`). The worst realistic case (the longest name plus the Friday note) is ~911 characters. Links leave `,` `:` `/` unescaped to keep them short.
 
 ### 7.4 ICS details (RFC 5545)
 - `VCALENDAR` headers: `PRODID`, `VERSION:2.0`, `CALSCALE:GREGORIAN`, `METHOD:PUBLISH`, `X-WR-CALNAME:Salah · Meeting with your Rabb ({City})`, `X-WR-CALDESC`, `REFRESH-INTERVAL;VALUE=DURATION:PT12H`, `X-PUBLISHED-TTL:PT12H`.
 - **Stable UIDs**: `{yyyy-mm-dd}-{eventType}-{locHash}@{domain}`. When the feed updates, events are replaced instead of duplicated. `locHash` = a short hash of the rounded lat/lng plus the method, so two subscriptions to different cities don't collide.
+  > **Implementation note:** `locHash` (FNV-1a) also includes the Asr setting. Otherwise a Standard feed and a Hanafi feed for the same city would share UIDs, and some apps merge events with the same UID across calendars. Reminders, title style and length don't affect UIDs.
 - `DTSTART`/`DTEND` as UTC (`Z`).
 - `SUMMARY`, `DESCRIPTION`, `URL` (the name's page).
 - `CLASS:PRIVATE` or `CLASS:PUBLIC` (see §8).
@@ -287,6 +306,7 @@ Edit my calendar settings → {SITE}/?{currentParams}
 - **Subscription feed**: rolling window from today − 2 days to today + `FEED_DAYS_AHEAD` (start with 180 days). Because it refreshes, it never runs out.
 - **Download file**: today → +365 days.
 - **VERIFY** Google Calendar's limit on subscribed feed size. 180 days × ~6 events × ~1 KB is about 1 MB. If it's too big, shorten descriptions in the feed (keep the links) or reduce the window. Make `FEED_DAYS_AHEAD` and `DESCRIPTION_MODE` (`full`/`compact`) easy to change in config.
+  > **Measured (Phase 1):** with default settings, each day is about 4.3 KB (≈5–6 events, draft descriptions). A 183-day feed is therefore ≈ 0.8 MB, or ≈ 1.3 MB with every extra on. The Google limit itself is still **VERIFY (Phase 2)**.
 
 ---
 
