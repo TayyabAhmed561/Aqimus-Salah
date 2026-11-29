@@ -1,0 +1,24 @@
+{
+  "fallback": "mwl",
+  "byCountry": {
+    "CA": "isna",
+    "US": "isna",
+    "GB": "moonsighting",
+    "IE": "moonsighting",
+    "SA": "umm_al_qura",
+    "AE": "dubai",
+    "QA": "qatar",
+    "KW": "kuwait",
+    "EG": "egyptian",
+    "PK": "karachi",
+    "IN": "karachi",
+    "BD": "karachi",
+    "AF": "karachi",
+    "TR": "turkey",
+    "SG": "singapore",
+    "MY": "singapore",
+    "BN": "singapore",
+    "ID": "singapore",
+    "IR": "tehran"
+  }
+}
