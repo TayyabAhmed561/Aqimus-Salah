@@ -24,7 +24,7 @@ export interface FeedResult {
 export const CALENDAR_BASE_NAME = 'Salah · Meeting with your Rabb';
 
 export function calendarName(s: LocatedSettings): string {
-  return `${CALENDAR_BASE_NAME} (${locationLabel(s)})`;
+  return `${CALENDAR_BASE_NAME} (${locationLabel(s)}${s.travel ? ' · Travel' : ''})`;
 }
 
 /**

@@ -9,6 +9,7 @@ export const SITE: SiteInfo = {
   siteName: 'Aqimus Salah',
   domain: DOMAIN,
   siteUrl: `https://${DOMAIN}`,
+  feedUrl: `https://feed.${DOMAIN}`,
   /**
    * Day 1 of the 99-name rotation (local date). Set to the public launch date so
    * that launch day = Name 1 (Ar-Raḥmān). PLACEHOLDER.

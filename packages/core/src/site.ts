@@ -4,6 +4,8 @@ export type DescriptionMode = 'full' | 'compact';
 export interface SiteInfo {
   siteName: string;
   siteUrl: string;
+  /** Origin of the feed Worker, e.g. https://feed.example.org */
+  feedUrl: string;
   domain: string;
   /** ISO date that is Name 1 of 99. */
   anchorDate: string;

@@ -64,6 +64,8 @@ export interface Settings {
   busy: boolean;
   titleStyle: 'meaning' | 'name' | 'arabic';
   lang: 'en';
+  /** A temporary feed for a trip: the calendar name says so, making it easy to hide later. */
+  travel: boolean;
 }
 
 export type TitleStyle = Settings['titleStyle'];
@@ -104,6 +106,7 @@ export const DEFAULTS: Readonly<Settings> = {
   busy: true,
   titleStyle: 'meaning',
   lang: 'en',
+  travel: false,
 };
 
 export function defaultSettings(): Settings {
@@ -270,6 +273,7 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
   busy: flag('busy'),
   titleStyle: oneOf('ts', ['meaning', 'name', 'arabic']),
   lang: oneOf('lang', ['en']),
+  travel: flag('tr'),
 };
 
 const FIELDS = Object.keys(CODECS) as (keyof Settings)[];
