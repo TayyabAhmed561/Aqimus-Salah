@@ -5,6 +5,7 @@ import {
   buildEvents,
   computeDay,
   meetingDescription,
+  nextObligatory,
   parseIsoDate,
   weekday,
   type CalEvent,
@@ -279,5 +280,26 @@ describe('UIDs', () => {
     const a = build('toronto', '', '2027-01-01')[0]!.uid;
     const b = build('toronto', 'rem=10&ts=name&len=20', '2027-01-01')[0]!.uid;
     expect(b).toBe(a);
+  });
+});
+
+describe('nextObligatory', () => {
+  const s = settingsFor(city('toronto'), 'x=sitk&j=13:30');
+  const events = buildEvents({ start: d('2027-01-08'), days: 2, settings: s, site: SITE }); // Fri, Sat
+
+  it('skips extras and picks the next of the five, with Jumuʿah on Friday', () => {
+    const fajr = events.find((e) => e.type === 'fajr')!;
+    const afterFajr = new Date(span(fajr).start.getTime() + 60_000);
+    const next = nextObligatory(events, afterFajr)!;
+    expect(next.type).toBe('jumuah');
+    expect(localHHMM(next.time.start, 'America/Toronto')).toBe('13:30');
+  });
+
+  it("rolls over to tomorrow's Fajr after Isha, and is null past the last one", () => {
+    const isha = events.filter((e) => e.type === 'isha');
+    const next = nextObligatory(events, new Date(span(isha[0]!).start.getTime() + 1))!;
+    expect(next.type).toBe('fajr');
+    expect(next.date).toEqual(d('2027-01-09'));
+    expect(nextObligatory(events, span(isha[1]!).start)).toBeNull();
   });
 });

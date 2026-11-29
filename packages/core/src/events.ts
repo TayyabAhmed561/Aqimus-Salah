@@ -296,6 +296,26 @@ export function buildEvents({ start, days, settings: s, site }: BuildEventsOptio
   });
 }
 
+/** The five daily prayers, with Jumuʿah standing in for Dhuhr on Fridays. */
+export const OBLIGATORY: ReadonlySet<EventType> = new Set([
+  'fajr',
+  'dhuhr',
+  'jumuah',
+  'asr',
+  'maghrib',
+  'isha',
+]);
+
+export type TimedEvent = CalEvent & { time: Extract<EventTime, { kind: 'timed' }> };
+
+export const isObligatory = (e: CalEvent): e is TimedEvent =>
+  OBLIGATORY.has(e.type) && e.time.kind === 'timed';
+
+/** The next obligatory prayer starting after `now`, exactly as the calendar has it. */
+export function nextObligatory(events: CalEvent[], now: Date): TimedEvent | null {
+  return events.filter(isObligatory).find((e) => e.time.start > now) ?? null;
+}
+
 /** The single event shown when a feed link is missing location data. */
 export function incompleteEvent(date: LocalDate, site: SiteInfo): CalEvent {
   return {
