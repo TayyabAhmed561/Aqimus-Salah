@@ -1,0 +1,80 @@
+---
+import { NAMES } from '@aqimus/core';
+import Base from '../../layouts/Base.astro';
+---
+
+<Base title="The 99 Names of Allah" description="All 99 names, one each day in your prayer titles.">
+  <h1>The 99 Names of Allah</h1>
+  <p id="progress" class="muted">One name a day, in every prayer title.</p>
+  <p class="note">
+    This is the commonly circulated list, which comes from a narration in at-Tirmidhī. Scholars
+    have discussed whether the listing itself is part of the hadith, and Allah’s names are not
+    limited to ninety-nine.
+  </p>
+  <ol class="names">
+    {
+      NAMES.map((n) => (
+        <li id={`n-${n.number}`}>
+          <a href={`/names/${n.slug}`}>
+            <span class="num">{n.number}</span>
+            <span class="arabic" lang="ar">{n.arabic}</span>
+            <span class="tr">{n.transliteration}</span>
+            <span class="muted">{n.meaning}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</Base>
+
+<script>
+  import { todaysName } from '../../scripts/today';
+
+  const name = todaysName();
+  document.getElementById(`n-${name.number}`)?.setAttribute('aria-current', 'date');
+  document.getElementById('progress')!.textContent =
+    `Today: ${name.transliteration}, ${name.number} of 99.`;
+</script>
+
+<style>
+  .names {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.5rem;
+  }
+  .names a {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr;
+    grid-template-areas: 'num ar' 'num tr' 'num mean';
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .names li[aria-current] a {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .num {
+    grid-area: num;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .names .arabic {
+    grid-area: ar;
+    font-size: 1.5rem;
+    text-align: start;
+  }
+  .tr {
+    grid-area: tr;
+    font-weight: 600;
+  }
+  .names .muted {
+    grid-area: mean;
+    font-size: 0.92rem;
+  }
+</style>

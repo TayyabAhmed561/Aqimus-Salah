@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import CityPicker from '../components/CityPicker.astro';
+---
+
+<Base title="Travelling" description="Prayer times where you are now, and a temporary travel calendar.">
+  <h1>Travelling?</h1>
+  <p>
+    Your calendar’s prayer times are worked out for your home city. Away from home they appear at
+    the right moment <em>for home</em>, which is the wrong time where you are. Here’s the fix.
+  </p>
+
+  <section class="card">
+    <h2>1. Where are you now?</h2>
+    <button type="button" class="button primary" id="travel-locate">Use my current location</button>
+    <CityPicker id="travel-city" label="or search" placeholder="City…" />
+    <p id="travel-status" class="muted" aria-live="polite"></p>
+  </section>
+
+  <section id="travel-result" hidden>
+    <h2 id="travel-title">Today here</h2>
+    <ol id="travel-events" class="events"></ol>
+    <h2>2. Add a travel calendar</h2>
+    <p>It keeps your settings and adds “Travel” to the calendar name, so it’s easy to spot.</p>
+    <div class="buttons">
+      <a class="button primary" data-link="google" target="_blank" rel="noopener">Google</a>
+      <a class="button primary" data-link="webcal">Apple</a>
+      <a class="button primary" data-link="outlook" target="_blank" rel="noopener">Outlook.com</a>
+      <a class="button" data-link="download">Download .ics</a>
+    </div>
+  </section>
+
+  <h2>3. While you’re away</h2>
+  <ol>
+    <li>Hide your home prayer calendar (untick it in your calendar app’s list). Don’t delete it.</li>
+    <li>Keep the travel calendar visible.</li>
+    <li>Back home: unhide the home calendar and remove the travel one.</li>
+  </ol>
+
+  <h2>Shortening and combining prayers</h2>
+  <p>
+    Travel changes how prayers may be shortened (qaṣr) and combined (jamʿ), and the madhabs differ
+    on the details. Ask a scholar you trust. A reviewed guide is on its way.
+  </p>
+</Base>
+
+<script>
+  import '../scripts/travel';
+</script>
+
+<style>
+  .card {
+    margin: 1.5rem 0;
+  }
+  .card h2 {
+    margin-top: 0.2rem;
+  }
+</style>

@@ -6,3 +6,4 @@ samples/
 coverage/
 .DS_Store
 *.log
+.astro/

@@ -1,0 +1,101 @@
+---
+import '../styles/global.css';
+import { SITE } from '../site';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'Put the five daily prayers in your calendar as meetings.' } =
+  Astro.props;
+const fullTitle = title === SITE.siteName ? title : `${title} · ${SITE.siteName}`;
+const nav = [
+  ['/today', 'Today'],
+  ['/names', '99 Names'],
+  ['/travel', 'Travel'],
+  ['/setup/google', 'Setup'],
+  ['/about', 'About'],
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="visually-hidden" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a class="brand" href="/">
+          <span>{SITE.siteName}</span>
+          <span class="arabic" lang="ar">أَقِيمُوا الصَّلَاة</span>
+        </a>
+        <nav aria-label="Main">
+          {nav.map(([href, label]) => <a href={href}>{label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      <slot />
+    </main>
+    <footer class="wrap site-footer muted">
+      <p>
+        Free and open source. No accounts, no tracking, no ads. ·
+        <a href="/whats-new">What’s new</a> · <a href="/about">About &amp; privacy</a>
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    border-bottom: 1px solid var(--border);
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding-block: 0.6rem;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-weight: 700;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .brand .arabic {
+    font-weight: 400;
+    color: var(--muted);
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.9rem;
+    font-size: 0.95rem;
+  }
+  nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding-block: 0.4rem;
+  }
+  nav a:hover {
+    color: var(--accent);
+  }
+  .site-footer {
+    margin-top: 4rem;
+    padding-block: 1.5rem 2.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+</style>

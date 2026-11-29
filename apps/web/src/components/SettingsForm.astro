@@ -1,0 +1,288 @@
+---
+/**
+ * The main flow (PLAN.md §12.2). Every input is named after its URL param, so
+ * the form *is* the feed link: scripts/settings.ts turns FormData into
+ * URLSearchParams and lets core's decode() do all parsing and validation.
+ * Initial state is rendered from DEFAULTS, so it works the same without a query.
+ */
+import { DEFAULTS, METHODS } from '@aqimus/core';
+import CityPicker from './CityPicker.astro';
+
+const d = DEFAULTS;
+const methods = Object.entries(METHODS).map(([id, m]) => [id, m.label]);
+const extras = [
+  ['r', 'ramadan', 'Ramadan: suhoor ends and iftar'],
+  ['s', 'shurooq', 'Shurūq (sunrise, when Fajr time ends)'],
+  ['i', 'ishraq', 'Ishrāq / Ḍuḥā'],
+  ['t', 'tahajjud', 'Tahajjud (last third of the night)'],
+  ['f', 'fasts', 'Sunnah fasts (a note the evening before)'],
+  ['k', 'fridayPrep', 'Friday prep (Thursday evening)'],
+] as const;
+const adjustments = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const reminders = [
+  [30, '30 minutes before'],
+  [10, '10 minutes before'],
+  [0, 'At prayer time'],
+] as const;
+---
+
+<form id="settings" class="settings" novalidate>
+  <!-- 1. Location -->
+  <fieldset>
+    <legend>1. Where do you pray?</legend>
+    <CityPicker id="city" label="City" />
+    <button type="button" class="button" id="use-location">Use my location</button>
+    <input type="hidden" name="lat" />
+    <input type="hidden" name="lng" />
+    <input type="hidden" name="tz" />
+    <input type="hidden" name="cc" />
+    <input type="hidden" name="loc" />
+    <p id="location-status" class="muted" aria-live="polite"></p>
+    <p id="method-line" class="muted" hidden></p>
+  </fieldset>
+
+  <!-- 2. Prayer times -->
+  <fieldset>
+    <legend>2. Asr time</legend>
+    <div class="segmented" role="radiogroup" aria-label="Asr">
+      <label><input type="radio" name="asr" value="std" checked={d.asr === 'std'} /> Standard</label>
+      <label><input type="radio" name="asr" value="han" checked={d.asr === 'han'} /> Hanafi</label>
+    </div>
+    <p class="muted small">
+      Standard: Shāfiʿī, Mālikī and Ḥanbalī. Hanafi Asr is later in the afternoon.
+    </p>
+
+    <details id="advanced">
+      <summary>Advanced: method, Isha, high latitudes, adjustments</summary>
+      <label class="row"
+        >Calculation method
+        <select name="m">
+          <option value="auto" selected>Automatic for my country</option>
+          {methods.map(([id, label]) => <option value={id}>{label}</option>)}
+        </select>
+      </label>
+      <p class="muted small">
+        Your local masjid may use a different method. Compare today’s times with your masjid and
+        adjust if needed.
+      </p>
+      <div class="row" role="radiogroup" aria-label="Isha twilight">
+        Isha
+        <label><input type="radio" name="isha" value="std" checked /> Standard</label>
+        <label><input type="radio" name="isha" value="late" /> Later (white twilight)</label>
+      </div>
+      <label class="row"
+        >High-latitude rule
+        <select name="hlr">
+          <option value="auto" selected>Automatic</option>
+          <option value="mid">Middle of the night</option>
+          <option value="sev">Seventh of the night</option>
+          <option value="ang">Twilight angle</option>
+        </select>
+      </label>
+      <fieldset class="adjust">
+        <legend>Adjust times (minutes, −30 to +30)</legend>
+        {
+          adjustments.map((label) => (
+            <label>
+              {label}
+              <input type="number" name="adj" value="0" min="-30" max="30" step="1" inputmode="numeric" />
+            </label>
+          ))
+        }
+      </fieldset>
+    </details>
+  </fieldset>
+
+  <!-- 3. On my calendar -->
+  <fieldset>
+    <legend>3. On my calendar</legend>
+    <p class="always">
+      <strong>Always on:</strong> Fajr, Dhuhr, Asr, Maghrib and Isha, each titled with that day’s
+      name of Allah.
+    </p>
+    <div class="toggle">
+      <input type="hidden" name="jo" value="0" />
+      <label><input type="checkbox" name="jo" value="1" checked={d.jumuahOn} /> Jumuʿah on Fridays (instead of Dhuhr)</label>
+      <div class="times">
+        <label>Masjid time <input type="time" name="j" /></label>
+        <label>Summer time <input type="time" name="js" /></label>
+      </div>
+      <p class="muted small">Leave empty to use Dhuhr time. Summer time is used while daylight saving is on.</p>
+    </div>
+    <input type="hidden" name="x" value="" />
+    {
+      extras.map(([letter, key, label]) => (
+        <label class="toggle">
+          <input type="checkbox" name="x" value={letter} checked={d.extras[key]} /> {label}
+        </label>
+      ))
+    }
+  </fieldset>
+
+  <!-- 4. Reminders -->
+  <fieldset>
+    <legend>4. Reminders</legend>
+    <input type="hidden" name="rem" value="" />
+    {
+      reminders.map(([minutes, label]) => (
+        <label class="toggle">
+          <input type="checkbox" name="rem" value={minutes} checked={d.reminders.includes(minutes)} /> {label}
+        </label>
+      ))
+    }
+    <div class="segmented" role="radiogroup" aria-label="Event length">
+      Length
+      {
+        [10, 15, 20].map((n) => (
+          <label>
+            <input type="radio" name="len" value={n} checked={d.len === n} /> {n} min
+          </label>
+        ))
+      }
+    </div>
+  </fieldset>
+
+  <!-- 5. Title style -->
+  <fieldset>
+    <legend>5. Title style</legend>
+    <label class="toggle"><input type="radio" name="ts" value="meaning" checked /> With meaning: Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)</label>
+    <label class="toggle"><input type="radio" name="ts" value="name" /> Name only: Dhuhr · Meeting with Ar-Raḥmān</label>
+    <label class="toggle"><input type="radio" name="ts" value="arabic" /> With Arabic: Dhuhr · Meeting with <span class="arabic" lang="ar">الرَّحْمَٰن</span> (Ar-Raḥmān)</label>
+    <p class="muted small">The name of Allah is always in the title. That’s the heart of this.</p>
+  </fieldset>
+
+  <!-- 6. Coworkers -->
+  <fieldset>
+    <legend>6. What coworkers see</legend>
+    <div class="segmented" role="radiogroup" aria-label="Visibility">
+      <label><input type="radio" name="vis" value="pri" checked /> Private</label>
+      <label><input type="radio" name="vis" value="pub" /> Public</label>
+    </div>
+    <div class="segmented" role="radiogroup" aria-label="Show as">
+      Show as
+      <label><input type="radio" name="busy" value="1" checked /> Busy</label>
+      <label><input type="radio" name="busy" value="0" /> Free</label>
+    </div>
+  </fieldset>
+</form>
+
+<!-- 7. Live preview -->
+<section class="preview card" aria-labelledby="preview-title">
+  <h2 id="preview-title">Today on your calendar</h2>
+  <p id="preview-empty" class="muted">Choose a city to see today’s meetings.</p>
+  <div id="preview-body" hidden>
+    <p id="preview-name" class="name-line"></p>
+    <ol id="preview-events" class="events"></ol>
+    <p class="muted small" id="preview-coworker"></p>
+  </div>
+</section>
+
+<!-- 8. Add -->
+<section class="add" aria-labelledby="add-title">
+  <h2 id="add-title">Add to your calendar</h2>
+  <div class="buttons">
+    <a class="button primary" data-link="google" target="_blank" rel="noopener" aria-disabled="true">Google</a>
+    <a class="button primary" data-link="webcal" aria-disabled="true">Apple</a>
+    <a class="button primary" data-link="outlook" target="_blank" rel="noopener" aria-disabled="true">Outlook.com</a>
+    <a class="button" data-link="office365" target="_blank" rel="noopener" aria-disabled="true">Outlook (work)</a>
+    <button type="button" class="button" id="copy-link" disabled>Copy link</button>
+    <a class="button" data-link="download" aria-disabled="true">Download .ics</a>
+  </div>
+  <p id="copy-status" class="muted small" aria-live="polite"></p>
+  <p class="muted small">
+    Outlook keeps one reminder per event, so it uses your first one. The download is a 12-month
+    snapshot that does not update. <a href="/setup/other">Other apps</a>
+  </p>
+  <div id="google-step" class="note" hidden>
+    <strong>One more step for Google:</strong> Google doesn’t use reminders from subscribed
+    calendars. Open Google Calendar → Settings → your new “Salah” calendar → Event notifications,
+    and add 30 and 10 minutes. <a href="/setup/google">Full Google guide</a>
+  </div>
+</section>
+
+<script>
+  import '../scripts/settings.ts';
+</script>
+
+<style>
+  .settings fieldset {
+    border: 0;
+    margin: 0 0 1.75rem;
+    padding: 0;
+  }
+  legend {
+    font-weight: 700;
+    font-size: 1.15rem;
+    margin-bottom: 0.6rem;
+  }
+  label {
+    cursor: pointer;
+  }
+  .segmented,
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    margin: 0.5rem 0;
+  }
+  .segmented label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+  }
+  .toggle {
+    display: block;
+    padding: 0.45rem 0;
+  }
+  .times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0.4rem 0 0 1.7rem;
+  }
+  .toggle > .small {
+    margin-left: 1.7rem;
+  }
+  .adjust {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: 0.5rem;
+  }
+  .adjust legend {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .adjust label {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.9rem;
+  }
+  .adjust input {
+    width: 100%;
+  }
+  details {
+    margin-top: 0.75rem;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--accent);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .always {
+    margin-top: 0;
+  }
+  .preview h2,
+  .add h2 {
+    margin-top: 0.2rem;
+  }
+  .name-line {
+    font-size: 1.1rem;
+  }
+  .add {
+    margin-top: 2rem;
+  }
+</style>

@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../site';
+---
+
+<Base title="About" description="Mission, privacy and credits.">
+  <h1>About {SITE.siteName}</h1>
+  <p>
+    <span class="arabic" lang="ar">أَقِيمُوا الصَّلَاة</span>: “establish the prayer” (Qur’an 2:43).
+  </p>
+  <p>
+    People treat work meetings as unmissable. Salah is a meeting with the Lord of the worlds, so
+    this project puts each of the five daily prayers into your calendar as a meeting, with
+    reminders, and titles each day’s meetings with one of the 99 Names of Allah.
+  </p>
+
+  <h2>Privacy</h2>
+  <ul>
+    <li>No accounts, no tracking, no analytics, no ads.</li>
+    <li>
+      Your settings live only in your calendar link. Our server works out the times when your
+      calendar app asks and stores nothing. We don’t log links beyond what our host
+      (Cloudflare) does by default.
+    </li>
+    <li>Your location is rounded to about 1 km in the link.</li>
+    <li>City search runs entirely in your browser. “Use my location” never leaves your device.</li>
+    <li>This site remembers your last link in your own browser only, so the travel page can reuse it.</li>
+  </ul>
+
+  <h2>Religious content and review</h2>
+  <p>
+    Every reflection, ayah, duʿāʾ and reminder is reviewed by a qualified scholar before it appears
+    in calendars. Until then, calendars show only the name, its meaning and its number. Reviewing
+    scholars will be credited here.
+  </p>
+  <p class="note">Scholarly review is in progress.</p>
+
+  <h2>Open source</h2>
+  <p>
+    Code is MIT-licensed; our written content is CC BY 4.0. Corrections and translations are
+    welcome as pull requests.
+  </p>
+
+  <h2>Credits</h2>
+  <ul>
+    <li>Prayer times: <a href="https://github.com/batoulapps/adhan-js">adhan-js</a> (MIT).</li>
+    <li>City data: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0).</li>
+    <li>Arabic type: <a href="https://github.com/aliftype/amiri">Amiri</a> (SIL Open Font License).</li>
+    <li>Hijri dates: the Umm al-Qura calendar, as built into your browser and our server.</li>
+  </ul>
+</Base>

@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import { Content } from '../../../../content/changelog.md';
+---
+
+<Base title="What’s new" description="Changes to Aqimus Salah.">
+  <article class="changelog">
+    <Content />
+  </article>
+  <p class="muted small">
+    New optional features are off for existing calendar links, so nothing changes without you
+    choosing it. Turn them on from <a href="/">your settings</a>.
+  </p>
+</Base>

@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import SettingsForm from '../components/SettingsForm.astro';
+import { SITE } from '../site';
+---
+
+<Base title={SITE.siteName}>
+  <section class="hero">
+    <h1>You never miss a meeting with your boss. Don’t miss this one.</h1>
+    <p class="lead">
+      Put the five daily prayers in your own calendar as meetings, with reminders 30 and 10
+      minutes before. Each day’s meetings are titled with one of the 99 Names of Allah, so you
+      know who you’re about to meet:
+    </p>
+    <p class="example card">Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)</p>
+    <p class="muted">Free, no account, nothing stored. Your settings live only in your calendar link.</p>
+  </section>
+  <SettingsForm />
+</Base>
+
+<style>
+  .hero {
+    margin-bottom: 2rem;
+  }
+  .lead {
+    font-size: 1.1rem;
+  }
+  .example {
+    font-weight: 600;
+  }
+</style>

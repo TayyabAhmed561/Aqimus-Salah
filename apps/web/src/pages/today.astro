@@ -1,0 +1,53 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Today’s name" description="Today’s name of Allah: the one in every prayer title today.">
+  <article class="today" aria-live="polite">
+    <p class="muted" id="today-date">Today</p>
+    <p class="arabic big" lang="ar" id="today-arabic"></p>
+    <h1 id="today-name"></h1>
+    <p class="meaning" id="today-meaning"></p>
+    <p class="muted" id="today-number"></p>
+    <p><a class="button primary" id="today-link" href="/names">Sit with this name</a></p>
+  </article>
+  <noscript><p>Turn on JavaScript to see today’s name, or browse <a href="/names">all 99 names</a>.</p></noscript>
+</Base>
+
+<script>
+  import { todaysName } from '../scripts/today';
+
+  const name = todaysName();
+  const set = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
+  set('today-date', new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(new Date()));
+  set('today-arabic', name.arabic);
+  set('today-name', name.transliteration);
+  set('today-meaning', name.meaning);
+  set('today-number', `Name ${name.number} of 99`);
+  document.getElementById('today-link')!.setAttribute('href', `/names/${name.slug}`);
+</script>
+
+<style>
+  .today {
+    text-align: center;
+    padding-block: 2rem 1rem;
+  }
+  .big {
+    font-size: clamp(3.5rem, 16vw, 6rem);
+    margin: 0.5rem 0 0;
+    min-height: 1.8em;
+  }
+  /* Reserve each line's height so filling them in doesn't shift the page. */
+  h1 {
+    margin-top: 0.2em;
+    min-height: 1.25em;
+  }
+  .meaning {
+    font-size: 1.3rem;
+    min-height: 1.6em;
+  }
+  #today-date,
+  #today-number {
+    min-height: 1.6em;
+  }
+</style>

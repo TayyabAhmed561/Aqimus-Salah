@@ -1,0 +1,59 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import { GUIDES, type Guide } from '../../data/setup';
+
+export const getStaticPaths = (() =>
+  GUIDES.map((guide) => ({ params: { platform: guide.slug }, props: { guide } }))) satisfies GetStaticPaths;
+
+interface Props {
+  guide: Guide;
+}
+const { guide } = Astro.props;
+---
+
+<Base title={`Set up ${guide.title}`} description={guide.summary}>
+  <nav class="tabs" aria-label="Calendar apps">
+    {
+      GUIDES.map((g) => (
+        <a href={`/setup/${g.slug}`} aria-current={g.slug === guide.slug ? 'page' : undefined}>
+          {g.title.split(' (')[0]}
+        </a>
+      ))
+    }
+  </nav>
+  <h1>{guide.title}</h1>
+  <p class="lead">{guide.summary}</p>
+  <ol class="steps">{guide.steps.map((step) => <li>{step}</li>)}</ol>
+  <h2>Good to know</h2>
+  <ul>{guide.notes.map((note) => <li>{note}</li>)}</ul>
+  <p class="muted small">Screenshots are coming. These steps will be checked on real devices before launch.</p>
+  <p><a class="button primary" href="/">Go to settings</a></p>
+</Base>
+
+<style>
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1.5rem;
+  }
+  .tabs a {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .tabs a[aria-current='page'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+  .lead {
+    font-size: 1.1rem;
+  }
+  .steps li {
+    margin-bottom: 0.6rem;
+  }
+</style>

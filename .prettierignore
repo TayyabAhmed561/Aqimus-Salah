@@ -5,3 +5,4 @@ PLAN.md
 content/*.md
 **/.wrangler/
 **/dist/
+**/.astro/

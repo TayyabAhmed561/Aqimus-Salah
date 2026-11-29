@@ -1,0 +1,59 @@
+---
+/** Markup and styles for the city combobox; behaviour is scripts/city-picker.ts. */
+interface Props {
+  id: string;
+  label: string;
+  placeholder?: string;
+}
+const { id, label, placeholder = 'Start typing a city…' } = Astro.props;
+---
+
+<div class="city">
+  <label for={id}>{label}</label>
+  <input
+    id={id}
+    type="search"
+    autocomplete="off"
+    placeholder={placeholder}
+    role="combobox"
+    aria-autocomplete="list"
+    aria-expanded="false"
+    aria-controls={`${id}-results`}
+  />
+  <ul id={`${id}-results`} role="listbox" hidden></ul>
+</div>
+
+<style>
+  .city {
+    position: relative;
+    display: grid;
+    gap: 0.3rem;
+    margin-block: 0.6rem;
+  }
+  input {
+    width: 100%;
+    font-size: 1.1rem;
+  }
+  ul {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    z-index: 5;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  }
+  ul :global(li) {
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  ul :global(li[aria-selected='true']),
+  ul :global(li:hover) {
+    background: var(--accent-soft);
+  }
+</style>
