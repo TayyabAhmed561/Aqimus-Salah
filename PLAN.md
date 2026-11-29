@@ -564,6 +564,37 @@ Solution:
 - [ ] Licenses and attributions in place.
 - [ ] README explains how to contribute translations and content corrections.
 
+#### Deferred manual checks (the owner chose to build everything first, then test)
+
+These came up while building Phases 1–5. Work through them in this order:
+
+**Before deploying**
+- [ ] Choose the domain and update `config/site.ts`, `apps/web/astro.config.mjs` (`site`), the routes in `apps/feed/wrangler.toml`, and `gecko.id` in `apps/extension/public/manifest.json`.
+- [ ] Set `anchorDate` in `config/site.ts` to the launch date (day 1 = Ar-Raḥmān).
+- [ ] `wrangler login`, then `pnpm --filter @aqimus/feed deploy`. Deploy `apps/web/dist` to Cloudflare Pages or GitHub Pages.
+
+**Calendar apps** (generate local samples with `pnpm gen:samples`, then use the deployed feed)
+- [ ] Import `samples/*.ics` into Apple Calendar and Google Calendar. Check the local times on DST days (Toronto 2027-03-14 and 11-07, London 03-28 and 10-31, Sydney 04-04 and 10-03), the titles, and that the 30- and 10-minute reminders appear in Apple.
+- [ ] Subscribe through each Add button: Google (`cid`), Apple (`webcal://`), Outlook.com and Outlook for work (`addfromweb`). These URL formats are still **VERIFY** (§9.3).
+- [ ] Google: does a feed of about 0.8 MB (Toronto, defaults) load? Is the subscribed-feed size limit OK (§7.5)?
+- [ ] Do the apps honor `CLASS:PRIVATE` from a subscribed feed? Does a second account see only "Busy" (§8)?
+- [ ] Outlook: are reminders from subscribed feeds honored (§11)?
+- [ ] Edit a name's text, redeploy, and check that subscribers' events update without duplicates (Phase 2).
+- [ ] Response time from the edge cache is under 100 ms (it's ~3 ms locally).
+
+**Website and extension**
+- [ ] From the landing page to a subscribed calendar in under 60 seconds, on a phone.
+- [ ] "Use my location" and the travel feed on a real trip, or with a spoofed location.
+- [ ] Load the unpacked extension in Chrome and Firefox (`apps/extension/dist`). Run setup with a copied link, check the new tab, and check the travel prompt after changing the system timezone.
+- [ ] Slack and Teams status from an imported `.ics` in a primary work calendar (§12.1).
+- [ ] Setup-guide screenshots and GIFs (§11).
+
+**Content** (scholar; see `REVIEW.md`)
+- [ ] Review all names and content. Settle the open decisions: name order, paired names such as Aḍ-Ḍārr and An-Nāfiʿ, and the fast-reminder exclusions.
+- [ ] Check the Jaʿfarī parameters against a published timetable.
+- [ ] Choose the Qur'an translation (licensed) and add the Tanzil text, with attribution.
+- [ ] Record audio for `/learn-salah`.
+
 ---
 
 ## 15. Future / maybe
