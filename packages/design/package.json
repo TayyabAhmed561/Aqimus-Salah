@@ -1,0 +1,13 @@
+{
+  "name": "@aqimus/design",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Colour tokens (light and dark), base element styles and the Arabic typeface, shared by the website and the extension.",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./base.css": "./base.css"
+  },
+  "dependencies": {
+    "@fontsource/amiri": "5.3.0"
+  }
+}

@@ -1,0 +1,34 @@
+/* Shared by apps/web and apps/extension. */
+@import '@fontsource/amiri/arabic-400.css';
+@import '@fontsource/amiri/arabic-700.css';
+
+:root {
+  --bg: #faf8f3;
+  --surface: #ffffff;
+  --fg: #1f2421;
+  --muted: #59625d;
+  --border: #e2ddd1;
+  --accent: #1d6a50;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3f0ea;
+  --warn-soft: #fbf1dc;
+  --radius: 14px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-arabic: 'Amiri', 'Noto Naskh Arabic', 'Geeza Pro', serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1311;
+    --surface: #151c19;
+    --fg: #e7ebe8;
+    --muted: #9ba7a1;
+    --border: #27312d;
+    --accent: #6fcca5;
+    --accent-fg: #0b1512;
+    --accent-soft: #17302a;
+    --warn-soft: #2e2817;
+    color-scheme: dark;
+  }
+}

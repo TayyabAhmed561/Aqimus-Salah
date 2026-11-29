@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@aqimus/core": "workspace:*",
-    "@fontsource/amiri": "5.3.0",
+    "@aqimus/design": "workspace:^",
     "astro": "7.4.12"
   },
   "devDependencies": {
