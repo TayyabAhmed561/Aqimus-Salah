@@ -532,6 +532,12 @@ Solution:
 - Content review workflow: a `REVIEW.md` checklist for the scholar; the review status shows on each page.
 - **Done when:** all 99 names are `reviewed` (this depends on the scholar, not code) and the feed automatically shows the full descriptions for reviewed names.
 
+> **Status (2026-11-29):** built. `/adhkar` (with in-memory tap counters), `/learn-salah`, `/friday` and `/slack-teams` are done, and all of them render through one `ContentList` component.
+> - **Publishing rule:** one rule, `isPublished()` in `apps/web/src/publish.ts`, applies across the site. Drafts are hidden publicly. `pnpm --filter @aqimus/web preview:drafts` shows them in place with a DRAFT badge, for the reviewer.
+> - **Draft content:** written for adhkār (7), salah steps (9) and Friday (4). Every source is `TODO: needs source`, and Qur'an text and translations are left empty until Tanzil and a licensed translation are in place.
+> - **Review workflow:** `REVIEW.md` holds the scholar's checklist and the open decisions (name order, paired names such as Aḍ-Ḍārr/An-Nāfiʿ, the fast-reminder exclusions). `validate-content` checks every content file against one shared rule set.
+> - **Waiting on the scholar:** audio for `/learn-salah`, and every `reviewed` status.
+
 ### Phase 5: Browser new-tab extension (`apps/extension`)
 - Manifest V3, Chrome + Firefox.
 - Setup: paste your feed link (or open the extension from the website, which passes settings).
