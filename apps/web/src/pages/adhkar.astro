@@ -1,0 +1,14 @@
+---
+import { ADHKAR } from '@aqimus/core';
+import Base from '../layouts/Base.astro';
+import ContentList from '../components/ContentList.astro';
+---
+
+<Base title="Adhkār after salah" description="The remembrance after the obligatory prayers, with tap counters.">
+  <h1>Adhkār after salah</h1>
+  <p>
+    Before you get up, stay seated a few minutes for the remembrance after the prayer. Tap a
+    counter to keep count. Nothing is saved.
+  </p>
+  <ContentList items={ADHKAR} counters ordered />
+</Base>

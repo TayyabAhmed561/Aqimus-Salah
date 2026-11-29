@@ -1,0 +1,112 @@
+---
+/**
+ * Renders adhkār, salah steps or Friday practices the same way: Arabic,
+ * transliteration, translation, count (optionally a tap counter), notes,
+ * sources and review status. Unpublished items collapse into one notice.
+ */
+import type { ContentItem } from '@aqimus/core';
+import { isPublished } from '../publish';
+import ReviewStatus from './ReviewStatus.astro';
+
+interface Props {
+  items: (ContentItem & { position?: string })[];
+  /** Show a tap counter on counted items (state lives in memory only). */
+  counters?: boolean;
+  ordered?: boolean;
+}
+const { items, counters = false, ordered = false } = Astro.props;
+const shown = items.filter(isPublished);
+const hidden = items.length - shown.length;
+const List = ordered ? 'ol' : 'ul';
+const sourceText = (item: ContentItem) =>
+  item.sources
+    .filter((s) => !s.ref.startsWith('TODO'))
+    .map((s) => (s.type === 'quran' ? `Qur’an ${s.ref}` : [s.collection, s.ref, s.grading && `(${s.grading}, ${s.grader})`].filter(Boolean).join(' ')))
+    .join('; ');
+---
+
+{
+  shown.length > 0 && (
+    <List class="items">
+      {shown.map((item) => (
+        <li class="card">
+          <h3>
+            {item.title}
+            {item.position && <span class="muted position"> · {item.position}</span>}
+          </h3>
+          {item.arabic && (
+            <p class="arabic" lang="ar">
+              {item.arabic}
+            </p>
+          )}
+          {item.transliteration && <p class="translit">{item.transliteration}</p>}
+          {item.translation && <p>{item.translation}</p>}
+          {item.note && <p class="muted small">{item.note}</p>}
+          {item.count !== null &&
+            (counters && item.count > 1 ? (
+              <button type="button" class="button counter" data-count={item.count} aria-live="polite">
+                0 / {item.count}
+              </button>
+            ) : (
+              <p class="muted small">×{item.count}</p>
+            ))}
+          {sourceText(item) && <p class="muted small">Source: {sourceText(item)}</p>}
+          <ReviewStatus entry={item} />
+        </li>
+      ))}
+    </List>
+  )
+}
+{
+  hidden > 0 && (
+    <p class="note">
+      {shown.length ? 'More' : 'This'} content is being prepared and will appear here once a
+      qualified scholar has reviewed it.
+    </p>
+  )
+}
+
+<script>
+  // Tap counters: tap to count, tap again at the end to restart. Nothing is stored.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button.counter')) {
+    const total = Number(button.dataset.count);
+    let n = 0;
+    button.addEventListener('click', () => {
+      n = n >= total ? 0 : n + 1;
+      button.textContent = `${n} / ${total}`;
+      button.classList.toggle('done', n === total);
+    });
+  }
+</script>
+
+<style>
+  .items {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+  }
+  .position {
+    font-weight: 400;
+  }
+  .arabic {
+    font-size: 1.7rem;
+    margin: 0.3rem 0;
+  }
+  .translit {
+    font-style: italic;
+  }
+  .counter {
+    min-width: 7rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .counter:global(.done) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+  }
+</style>

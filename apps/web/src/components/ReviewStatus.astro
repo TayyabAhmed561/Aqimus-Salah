@@ -1,0 +1,31 @@
+---
+/** Shows who reviewed an entry, or marks a draft (only visible in a drafts preview build). */
+import type { Reviewable } from '@aqimus/core';
+
+interface Props {
+  entry: Reviewable;
+}
+const { entry } = Astro.props;
+---
+
+{
+  entry.reviewStatus === 'reviewed' ? (
+    <p class="status muted">Reviewed by {entry.reviewedBy}</p>
+  ) : (
+    <p class="status draft">Draft: not yet reviewed. Not shown on the public site.</p>
+  )
+}
+
+<style>
+  .status {
+    font-size: 0.85rem;
+    margin: 0.4rem 0 0;
+  }
+  .draft {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--warn-soft);
+    font-weight: 600;
+  }
+</style>

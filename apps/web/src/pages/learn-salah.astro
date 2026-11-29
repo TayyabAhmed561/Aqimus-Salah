@@ -1,0 +1,14 @@
+---
+import { SALAH_STEPS } from '@aqimus/core';
+import Base from '../layouts/Base.astro';
+import ContentList from '../components/ContentList.astro';
+---
+
+<Base title="Learn the salah" description="Step-by-step salah with what is said, for new Muslims and kids.">
+  <h1>Learn the salah</h1>
+  <p>
+    The prayer, step by step: what to do, and what to say. Where the madhabs differ, we say so
+    rather than pick one for you. If you can, learn alongside someone at your local masjid.
+  </p>
+  <ContentList items={SALAH_STEPS} ordered />
+</Base>

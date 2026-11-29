@@ -1,12 +1,14 @@
 ---
 /**
  * One name, designed to be read sitting where you prayed (PLAN.md §12.1):
- * calm, large type, nothing else on the page. Only reviewed content appears
- * beyond the name, meaning and number (§10).
+ * calm, large type, nothing else on the page. Only published (reviewed) content
+ * appears beyond the name, meaning and number (§10).
  */
 import type { GetStaticPaths } from 'astro';
 import { NAMES, type NameEntry } from '@aqimus/core';
 import Base from '../../layouts/Base.astro';
+import ReviewStatus from '../../components/ReviewStatus.astro';
+import { isPublished } from '../../publish';
 
 export const getStaticPaths = (() =>
   NAMES.map((name, i) => ({
@@ -21,10 +23,10 @@ interface Props {
 }
 
 const { name, prev, next } = Astro.props;
-const reviewed = name.reviewStatus === 'reviewed';
+const published = isPublished(name);
 // TODO: render reflections as Markdown once the first reviewed one exists.
-const paragraphs = reviewed ? name.reflection.split(/\n\s*\n/).filter((p) => p.trim()) : [];
-const hasDua = reviewed && name.dua.arabic.trim() !== '';
+const paragraphs = published ? name.reflection.split(/\n\s*\n/).filter((p) => p.trim()) : [];
+const hasDua = published && name.dua.arabic.trim() !== '';
 ---
 
 <Base
@@ -36,10 +38,10 @@ const hasDua = reviewed && name.dua.arabic.trim() !== '';
     <p class="arabic big" lang="ar">{name.arabic}</p>
     <h1>{name.transliteration}</h1>
     <p class="meaning">{name.meaning}</p>
-    {name.meaningLong && reviewed && <p>{name.meaningLong}</p>}
+    {name.meaningLong && published && <p>{name.meaningLong}</p>}
 
     {
-      reviewed && name.ayah && (
+      published && name.ayah && (
         <blockquote class="ayah">
           {name.ayah.arabic && (
             <p class="arabic" lang="ar">
@@ -72,7 +74,7 @@ const hasDua = reviewed && name.dua.arabic.trim() !== '';
     }
 
     {
-      reviewed && name.action && (
+      published && name.action && (
         <section>
           <h2>One thing today</h2>
           <p>{name.action}</p>
@@ -81,11 +83,8 @@ const hasDua = reviewed && name.dua.arabic.trim() !== '';
     }
 
     {
-      reviewed ? (
-        <p class="muted small">
-          Reviewed by {name.reviewedBy}.
-          {name.sources.length > 0 && ` Sources: ${name.sources.map((s) => s.ref).join(', ')}.`}
-        </p>
+      published ? (
+        <ReviewStatus entry={name} />
       ) : (
         <p class="note">
           A short reflection, an ayah and a duʿāʾ for this name are being prepared. They will
