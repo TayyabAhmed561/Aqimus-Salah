@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+samples/
+data/
+PLAN.md
+content/*.md
