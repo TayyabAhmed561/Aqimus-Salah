@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aqimus Salah: settings</title>
+    <script type="module" src="./src/options.ts"></script>
+  </head>
+  <body>
+    <main class="options">
+      <h1>Aqimus Salah</h1>
+      <p>
+        Make your link on <a id="site-link" target="_blank" rel="noopener">the settings page</a>,
+        tap “Copy link”, and paste it here. Any link from the site works.
+      </p>
+      <form id="setup-form">
+        <label for="link">Your calendar link</label>
+        <input
+          id="link"
+          type="url"
+          required
+          autocomplete="off"
+          placeholder="https://…/feed.ics?lat=…"
+        />
+        <button class="button primary" type="submit">Save</button>
+      </form>
+      <p id="status" class="muted" aria-live="polite"></p>
+      <p class="muted small">
+        Everything is worked out on this device. The extension makes no network requests and stores
+        only your settings, synced through your browser account.
+      </p>
+    </main>
+  </body>
+</html>

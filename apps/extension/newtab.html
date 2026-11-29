@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>New tab</title>
+    <script type="module" src="./src/newtab.ts"></script>
+  </head>
+  <body>
+    <main class="newtab">
+      <section id="setup" hidden>
+        <h1>Aqimus Salah</h1>
+        <p>Paste your prayer calendar link to see today’s name and times here.</p>
+        <button type="button" class="button primary" id="open-options">Set up</button>
+      </section>
+
+      <section id="today" hidden>
+        <p class="muted" id="number"></p>
+        <a id="name-link" class="name">
+          <span class="arabic" lang="ar" id="arabic"></span>
+          <span class="translit" id="name"></span>
+          <span id="meaning"></span>
+        </a>
+        <p class="next" id="next" aria-live="polite"></p>
+        <ol class="times" id="times"></ol>
+        <p class="muted small"><span id="place"></span> · <a id="edit">Edit settings</a></p>
+
+        <div class="note" id="travel" hidden>
+          <p>Looks like you’re travelling. Update your times?</p>
+          <a class="button primary" id="travel-go" target="_blank" rel="noopener"
+            >Update my times</a
+          >
+          <button type="button" class="button" id="travel-dismiss">Not now</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

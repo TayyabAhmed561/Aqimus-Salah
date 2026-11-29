@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && pnpm -r --if-present typecheck",
     "validate:content": "tsx scripts/validate-content.ts",
     "gen:samples": "tsx scripts/gen-sample-ics.ts",
-    "build:cities": "tsx scripts/build-cities.ts"
+    "build:cities": "tsx scripts/build-cities.ts",
+    "build:icons": "tsx scripts/build-icons.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
