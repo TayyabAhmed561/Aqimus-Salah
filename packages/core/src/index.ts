@@ -7,6 +7,7 @@ export * from './hijri.js';
 export * from './ics.js';
 export * from './methods.js';
 export * from './names.js';
+export * from './preview.js';
 export * from './settings.js';
 export * from './site.js';
 export * from './text.js';
