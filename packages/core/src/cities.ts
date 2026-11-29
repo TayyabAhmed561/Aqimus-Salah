@@ -3,6 +3,8 @@
  * Pure: the index is passed in, so nothing about a user's location leaves the device.
  */
 
+import { roundCoord, type LocatedSettings, type Settings } from './settings.js';
+
 /** [name, asciiName ('' if same), admin1, countryCode, lat, lng, zoneIndex, population] */
 export type CityRow = [string, string, string, string, number, number, number, number];
 
@@ -85,5 +87,17 @@ export function createCitySearch(index: CityIndex): CitySearch {
       });
       return best < 0 ? null : toCity(index, index.cities[best]!);
     },
+  };
+}
+
+/** Settings moved to a city: its coordinates, zone, country and label. */
+export function withCity(s: Settings, city: City): LocatedSettings {
+  return {
+    ...s,
+    lat: roundCoord(city.lat),
+    lng: roundCoord(city.lng),
+    tz: city.tz,
+    cc: city.cc,
+    loc: city.label.slice(0, 60),
   };
 }
