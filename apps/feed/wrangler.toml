@@ -1,0 +1,12 @@
+name = "aqimus-salah-feed"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+# No tracking anywhere in this project, including the dev tooling.
+send_metrics = false
+
+# Serve from a custom domain once one is chosen (see config/site.ts), e.g.:
+# routes = [{ pattern = "feed.example.org", custom_domain = true }]
+
+# No request logs: query strings contain a location (PLAN.md §9.2).
+[observability]
+enabled = false

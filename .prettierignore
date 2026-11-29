@@ -3,3 +3,5 @@ samples/
 data/
 PLAN.md
 content/*.md
+**/.wrangler/
+**/dist/
