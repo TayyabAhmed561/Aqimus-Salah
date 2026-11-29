@@ -545,6 +545,15 @@ Solution:
 - Detects timezone changes and offers the travel prompt.
 - **Done when:** the extension passes store review requirements, and its times match the feed for the same settings.
 
+> **Status (2026-11-29):** built (`apps/extension`, MV3, Vite).
+> - **New tab:** shows today's name, the next prayer with a countdown, and today's five times. It calls core's `buildEvents()` for today and tomorrow and picks the next prayer with `nextObligatory()`, so its times are the feed's times by construction. Jumuʿah at the masjid time is included.
+> - **Setup:** the options page accepts any link the site gives out: the feed, webcal, Google, Outlook, the edit link, or a bare query.
+> - **Travel prompt:** appears when the browser's timezone differs from both the one at setup and the location's.
+> - **Store-review facts:** no network requests (the module-preload polyfill is off, and there's no `fetch`/XHR in the bundle), no `eval`, no inline scripts, one permission (`storage`), and Firefox `data_collection_permissions: none`. The engine is 35 KB gzipped.
+> - **Checked:** the built new tab, run in headless Chrome against a stubbed `chrome.storage`, gives the same times as the website preview. The travel prompt shows under a different timezone.
+> - **Deferred to manual testing:** loading the unpacked extension in Chrome and Firefox (Chrome no longer allows `--load-extension` from the command line) and store submission. The Firefox `gecko.id` is a placeholder until the domain is chosen.
+> - **Shared design:** tokens, base styles and the Amiri font now live in `packages/design`, used by both the website and the extension.
+
 ### Phase 6: Launch checklist
 - [ ] All the **VERIFY** items in this file have been checked and the results written into the relevant section.
 - [ ] Real-device tests: iPhone, Mac, Android with Google Calendar, Google web, Outlook web, Outlook desktop, Outlook mobile.

@@ -44,11 +44,23 @@ pnpm --filter @aqimus/web build     # → apps/web/dist
 pnpm build:cities                   # refresh data/cities.min.json from GeoNames
 ```
 
+## Browser extension (`apps/extension`)
+
+A new-tab page with today's name, the next prayer and today's times, worked out on the device.
+
+```sh
+pnpm --filter @aqimus/extension build   # → apps/extension/dist (load unpacked)
+pnpm --filter @aqimus/extension zip     # store upload
+pnpm build:icons                        # regenerate the PNG icons
+```
+
 ## Layout
 
 - `packages/core`: pure TypeScript engine (settings, prayer times, names, events, ICS, preview).
 - `apps/feed`: the calendar feed Worker.
 - `apps/web`: the website.
+- `apps/extension`: the new-tab browser extension.
+- `packages/design`: colours, base styles and the Arabic font shared by the site and extension.
 - `data/cities.min.json`: city search index (GeoNames, CC BY 4.0).
 - `content/`: names of Allah and other content (single source of truth).
 - `config/site.ts`: domain, anchor date, feed window.
