@@ -94,7 +94,7 @@ The event description adds an ayah, a short reminder before standing to pray, an
 > - **adhan 4.4.6**: the API matches this plan. It has `CalculationMethod.{MuslimWorldLeague, Egyptian, Karachi, UmmAlQura, Dubai, MoonsightingCommittee, NorthAmerica, Kuwait, Qatar, Singapore, Tehran, Turkey, Other}`, `Madhab.{Shafi,Hanafi}`, `HighLatitudeRule`, `Shafaq`, `SunnahTimes`, `PolarCircleResolution` and `CalculationParameters(method, fajrAngle, ishaAngle, ishaInterval, maghribAngle)`. **Gotcha:** `PrayerTimes` reads the *runtime-local* Y/M/D of the `Date` passed in and computes the solar day for that date. `core/times.ts` therefore builds the date with the local constructor, and it re-picks the adhan date when Dhuhr lands on a neighbouring local date. Without that fix, Apia (UTC+13) is off by one day. Tests pass with the server running in UTC, Pacific/Kiritimati, America/Los_Angeles and Asia/Kathmandu.
 > - **ICS**: I wrote a minimal RFC 5545 serializer (`core/ics.ts`) instead of using `ical-generator`. It has no runtime dependency, so it runs on Workers by construction. It covers VALARM, CLASS, TRANSP, UTF-8-safe 75-octet folding, escaping and CRLF. Its output round-trips through `node-ical` in the tests.
 > - **Accuracy spot check**: Toronto (ISNA, Standard and Hanafi, 2027-03-14 and 2027-06-21) and Riyadh (Umm al-Qura, 2027-06-21) match the independent AlAdhan API within 0–2 min. The reference values are kept in `test/times.test.ts`.
-> - **Hijri**: `Intl` Umm al-Qura works in Node 22 (Ramadan 1448 = 2027-02-08 → 03-08). **VERIFY in Phase 2** that the Workers runtime supports the `islamic-umalqura` calendar.
+> - **Hijri**: `Intl` Umm al-Qura works in Node 22 (Ramadan 1448 = 2027-02-08 → 03-08). **Verified (Phase 2):** `workerd` 1.20261104 (the Workers runtime, run locally with `wrangler dev`) gives the same Umm al-Qura dates as Node, and Ramadan 1448 is detected in a feed served by the Worker.
 | Feed hosting | Cloudflare Workers (free tier) | Edge cache via the Cache API |
 | Website | Astro (static) on Cloudflare Pages or GitHub Pages | Small client-side islands for the settings screen |
 | City search | GeoNames `cities15000` (CC BY 4.0), pre-processed into a compact JSON index | Includes IANA timezone per city. Searched client-side, so no geocoding API and no location data leaves the browser. |
@@ -306,7 +306,7 @@ Edit my calendar settings → {SITE}/?{currentParams}
 - **Subscription feed**: rolling window from today − 2 days to today + `FEED_DAYS_AHEAD` (start with 180 days). Because it refreshes, it never runs out.
 - **Download file**: today → +365 days.
 - **VERIFY** Google Calendar's limit on subscribed feed size. 180 days × ~6 events × ~1 KB is about 1 MB. If it's too big, shorten descriptions in the feed (keep the links) or reduce the window. Make `FEED_DAYS_AHEAD` and `DESCRIPTION_MODE` (`full`/`compact`) easy to change in config.
-  > **Measured (Phase 1):** with default settings, each day is about 4.3 KB (≈5–6 events, draft descriptions). A 183-day feed is therefore ≈ 0.8 MB, or ≈ 1.3 MB with every extra on. The Google limit itself is still **VERIFY (Phase 2)**.
+  > **Measured (Phase 1):** with default settings, each day is about 4.3 KB (≈5–6 events, draft descriptions). A 183-day feed is therefore ≈ 0.8 MB, or ≈ 1.3 MB with every extra on. The Google limit itself is still **VERIFY** and needs a deployed URL (part of the deferred manual testing). Measured from the Worker: the default Toronto feed is 832 KB.
 
 ---
 
@@ -511,6 +511,8 @@ Solution:
 - Worker with `/feed.ics`, `/download.ics` and `/preview.json`, plus caching and the forgiving decode.
 - `wrangler` config and a deploy script.
 - **Done when:** subscribing to a deployed feed URL works in Google, Apple and Outlook; editing a name's text in `content/` and redeploying updates existing subscribers' events (same UIDs, no duplicates) after the app's refresh; response time from cache < 100 ms.
+
+> **Status (2026-11-29):** built and tested locally. `apps/feed/src/handler.ts` is a pure `(request, {now, cache, waitUntil})` function, with unit tests that use an in-memory cache. Under `wrangler dev` (workerd): the first build takes ~115 ms, cached responses ~3 ms, and the bundle is 72 KB gzipped. Request logs and wrangler telemetry are both off. **Deferred to manual testing:** `wrangler deploy` (needs a Cloudflare account and domain), and subscribing in Google, Apple and Outlook. The owner chose to build first and test afterwards. Note: wrangler is pinned to 4.158 because later versions need Node ≥ 22.12, and the dev machine has 22.11.
 
 ### Phase 3: Website MVP (`apps/web`)
 - `scripts/build-cities.ts` (GeoNames → `cities.min.json`, cities with population ≥ 15,000, fields: name, ascii name, admin1, country, lat, lng, tz, population; target < 1.5 MB gzipped, or split by first letter).

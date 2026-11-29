@@ -22,9 +22,22 @@ pnpm validate:content   # checks content/ against its schema
 pnpm gen:samples        # writes sample .ics feeds to samples/
 ```
 
+## Feed service (`apps/feed`)
+
+A Cloudflare Worker serving `/feed.ics`, `/download.ics` and `/preview.json`.
+
+```sh
+pnpm --filter @aqimus/feed dev      # local workerd on http://127.0.0.1:8787
+pnpm --filter @aqimus/feed build    # bundle check (wrangler --dry-run)
+pnpm --filter @aqimus/feed deploy   # needs `wrangler login` and a route in wrangler.toml
+```
+
+Try `http://127.0.0.1:8787/preview.json?lat=43.65&lng=-79.38&tz=America/Toronto&cc=CA`.
+
 ## Layout
 
-- `packages/core`: pure TypeScript engine (settings, prayer times, names, events, ICS).
+- `packages/core`: pure TypeScript engine (settings, prayer times, names, events, ICS, preview).
+- `apps/feed`: the calendar feed Worker.
 - `content/`: names of Allah and other content (single source of truth).
 - `config/site.ts`: domain, anchor date, feed window.
 - `scripts/`: content validation and sample generation.
