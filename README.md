@@ -12,7 +12,7 @@ Free, open source, no accounts, no tracking. See [PLAN.md](PLAN.md) for the full
 
 ## Development
 
-Requires Node 20+ and pnpm (`corepack enable`).
+Requires the Node version in `.nvmrc` (`nvm use`) and pnpm (`corepack enable`).
 
 ```sh
 pnpm i
