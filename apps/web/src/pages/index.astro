@@ -2,30 +2,391 @@
 import Base from '../layouts/Base.astro';
 import SettingsForm from '../components/SettingsForm.astro';
 import { SITE } from '../site';
+
+/** One eight-pointed star (two overlapping squares), centred on 100,100. */
+const STAR = 'M100 4 128 32h40v40l28 28-28 28v40h-40l-28 28-28-28H32v-40L4 100l28-28V32h40z';
 ---
 
-<Base title={SITE.siteName}>
+<Base title={SITE.siteName} wide>
   <section class="hero">
-    <h1>You never miss a meeting with your boss. Don’t miss this one.</h1>
-    <p class="lead">
-      Put the five daily prayers in your own calendar as meetings, with reminders 30 and 10
-      minutes before. Each day’s meetings are titled with one of the 99 Names of Allah, so you
-      know who you’re about to meet:
-    </p>
-    <p class="example card">Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)</p>
-    <p class="muted">Free, no account, nothing stored. Your settings live only in your calendar link.</p>
+    <div class="copy">
+      <p class="kicker">
+        <span class="arabic" lang="ar">أَقِيمُوا الصَّلَاة</span>
+        <span>Establish the prayer</span>
+      </p>
+      <h1>
+        Never miss your meeting with <em>your Rabb</em>.
+      </h1>
+      <p class="lead">
+        You’d never keep your boss waiting. Put the five daily prayers in your calendar as
+        meetings, each titled with one of the 99 Names of Allah, with a reminder before every one.
+      </p>
+      <div class="cta">
+        <a class="button primary big" href="#setup">Set up in a minute</a>
+        <span class="trust">Free · No account · Updates itself</span>
+      </div>
+    </div>
+
+    <div class="art" aria-hidden="true">
+      <svg class="star star-gold" viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="wash-gold" cx="38%" cy="32%" r="75%">
+            <stop offset="0" stop-color="#fde3b0"></stop>
+            <stop offset=".55" stop-color="#eda54a"></stop>
+            <stop offset="1" stop-color="#cf7434"></stop>
+          </radialGradient>
+          <filter id="watercolour" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="7"></feTurbulence>
+            <feDisplacementMap in="SourceGraphic" scale="10"></feDisplacementMap>
+            <feGaussianBlur stdDeviation=".7"></feGaussianBlur>
+          </filter>
+        </defs>
+        <g filter="url(#watercolour)">
+          <path d={STAR} fill="url(#wash-gold)" opacity=".9"></path>
+          <path d={STAR} fill="none" stroke="#8e5212" stroke-width="1.4" opacity=".55"></path>
+          <circle cx="100" cy="100" r="30" fill="#fff4dc" opacity=".55"></circle>
+        </g>
+      </svg>
+      <svg class="star star-green" viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="wash-green" cx="35%" cy="30%" r="80%">
+            <stop offset="0" stop-color="#cfe6c6"></stop>
+            <stop offset=".6" stop-color="#5f9f78"></stop>
+            <stop offset="1" stop-color="#1d6a4e"></stop>
+          </radialGradient>
+        </defs>
+        <g filter="url(#watercolour)">
+          <path d={STAR} fill="url(#wash-green)" opacity=".85"></path>
+          <path d={STAR} fill="none" stroke="#134b37" stroke-width="1.6" opacity=".5"></path>
+        </g>
+      </svg>
+      <span class="glow"></span>
+
+      <div class="pass">
+        <div class="pass-top">
+          <span class="pill">Dhuhr</span>
+          <span class="time">1:15 PM · 15 min</span>
+        </div>
+        <p class="arabic" lang="ar">الرَّحْمَٰن</p>
+        <p class="pass-title">Meeting with Ar&#8209;Raḥmān</p>
+        <p class="pass-sub">The Most Merciful · Name 1 of 99</p>
+        <div class="pass-foot">
+          {
+            [30, 10].map((minutes) => (
+              <span class="bell">
+                <svg viewBox="0 0 24 24">
+                  <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0" />
+                </svg>
+                {minutes} min
+              </span>
+            ))
+          }
+          <span class="private">Private</span>
+        </div>
+      </div>
+    </div>
   </section>
+
   <SettingsForm />
+
+  <section id="how" class="how" aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <ol>
+      <li>
+        <span class="n">1</span>
+        <h3>Five meetings a day</h3>
+        <p>
+          Fajr, Dhuhr, Asr, Maghrib and Isha land in the calendar you already use, at the right
+          time for your city, with reminders before each.
+        </p>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <h3>A name of Allah each day</h3>
+        <p>
+          Every day’s meetings are titled with one of the 99 Names, the same name worldwide. Over
+          99 days you meet them all.
+        </p>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <h3>Add once, it stays right</h3>
+        <p>
+          Your calendar checks for updates on its own, so times stay accurate through the seasons.
+          Nothing is stored: your settings live only in your calendar link.
+        </p>
+      </li>
+    </ol>
+  </section>
 </Base>
 
 <style>
   .hero {
-    margin-bottom: 2rem;
+    display: grid;
+    gap: 2rem;
+    align-items: center;
+    padding: clamp(1rem, 4vw, 3rem) 0 clamp(2rem, 5vw, 4rem);
+  }
+  @media (min-width: 60rem) {
+    .hero {
+      grid-template-columns: 1.15fr 1fr;
+      gap: 3rem;
+    }
+  }
+
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0.25rem 1rem 0.25rem 0.9rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--surface) 70%, transparent);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gold-ink);
+  }
+  .kicker .arabic {
+    font-size: 1.2rem;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--accent);
+  }
+
+  h1 {
+    font-size: clamp(2.4rem, 6.4vw, 4.4rem);
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    margin: 1.1rem 0 1rem;
+    font-weight: 600;
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 500;
+    background: linear-gradient(100deg, var(--accent) 10%, #b8782d 60%, var(--rose));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-right: 0.08em;
   }
   .lead {
-    font-size: 1.1rem;
+    font-size: clamp(1.05rem, 2vw, 1.2rem);
+    max-width: 34rem;
+    color: var(--muted);
+    margin: 0;
   }
-  .example {
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem 1.2rem;
+    margin-top: 1.8rem;
+  }
+  .button.big {
+    min-height: 54px;
+    padding-inline: 1.6rem;
+    font-size: 1.05rem;
+    box-shadow: 0 10px 24px -10px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+  .trust {
+    font-size: 0.92rem;
+    font-weight: 550;
+    color: var(--muted);
+  }
+
+  /* The illustration: a meeting pass over two watercolour stars. */
+  .art {
+    position: relative;
+    min-height: 24rem;
+    display: grid;
+    place-items: center;
+  }
+  .star {
+    position: absolute;
+    filter: drop-shadow(0 10px 18px rgb(120 70 10 / 0.18));
+  }
+  .star-gold {
+    width: min(19rem, 70vw);
+    top: -1rem;
+    right: 2%;
+    animation: turn 60s linear infinite;
+  }
+  .star-green {
+    width: 8.5rem;
+    bottom: 0.5rem;
+    left: 2%;
+    animation: turn 80s linear infinite reverse;
+  }
+  .glow {
+    position: absolute;
+    inset: 15% 10%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--surface) 90%, transparent), transparent);
+    filter: blur(10px);
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .pass {
+    position: relative;
+    width: min(22rem, 88vw);
+    padding: 1.3rem 1.4rem 1.2rem;
+    border-radius: 22px;
+    background:
+      linear-gradient(160deg, color-mix(in oklab, var(--surface) 96%, transparent), color-mix(in oklab, var(--surface-2) 92%, transparent));
+    border: 1px solid var(--border);
+    box-shadow:
+      0 30px 60px -24px rgb(60 40 10 / 0.35),
+      0 2px 6px rgb(60 40 10 / 0.08);
+    transform: rotate(-4deg);
+    backdrop-filter: blur(6px);
+  }
+  .pass::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border: 1.5px dashed color-mix(in oklab, var(--gold) 55%, transparent);
+    border-radius: 16px;
+    pointer-events: none;
+  }
+  .pass p {
+    margin: 0;
+  }
+  .pass-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+    color: var(--muted);
     font-weight: 600;
+  }
+  .pill {
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: linear-gradient(160deg, var(--accent), var(--accent-strong));
+    color: var(--accent-fg);
+  }
+  .pass .arabic {
+    font-size: 3.1rem;
+    line-height: 1.6;
+    margin-top: 0.4rem;
+    color: var(--accent);
+    text-align: left;
+  }
+  .pass-title {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100;
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .pass-sub {
+    font-family: var(--font-display);
+    font-style: italic;
+    color: var(--gold-ink);
+    margin-top: 0.15rem !important;
+  }
+  .pass-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1.1rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed var(--border);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .bell,
+  .private {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: var(--warn-soft);
+    color: var(--gold-ink);
+  }
+  .private {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .bell svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  @media (max-width: 40rem) {
+    .art {
+      min-height: 20rem;
+    }
+  }
+
+  /* How it works */
+  .how {
+    margin-top: clamp(3rem, 7vw, 5rem);
+    scroll-margin-top: 1rem;
+  }
+  .how h2 {
+    text-align: center;
+    font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+    margin: 0 0 1.5rem;
+  }
+  .how ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+  .how li {
+    position: relative;
+    padding: 1.4rem 1.4rem 1.2rem;
+    border-radius: 22px;
+    background: color-mix(in oklab, var(--surface) 80%, transparent);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .how li::after {
+    content: '';
+    position: absolute;
+    right: -3rem;
+    bottom: -3rem;
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--gold) 35%, transparent), transparent);
+  }
+  .how li:nth-child(2)::after {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--sage) 70%, transparent), transparent);
+  }
+  .how li:nth-child(3)::after {
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--rose) 35%, transparent), transparent);
+  }
+  .n {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--gold-ink);
+  }
+  .how h3 {
+    margin: 0.5rem 0 0.4rem;
+    font-size: 1.2rem;
+  }
+  .how p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.97rem;
   }
 </style>

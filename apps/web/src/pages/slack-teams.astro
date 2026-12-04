@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { sitePath } from '../site';
 ---
 
 <Base title="Slack & Teams status" description="Show “In a meeting with my Rabb” while you pray.">
@@ -14,7 +15,7 @@ import Base from '../layouts/Base.astro';
     calendar. A subscribed calendar usually doesn’t count. So:
   </p>
   <ol>
-    <li>On <a href="/">the settings page</a>, choose your city and tap <strong>Download .ics</strong>.</li>
+    <li>On <a href={sitePath('/')}>the settings page</a>, choose your city and tap <strong>Download .ics</strong>.</li>
     <li>Import the file into your main work calendar (Google Workspace or Outlook).</li>
     <li>Set a yearly reminder to download and import again, because an imported copy doesn’t update.</li>
   </ol>

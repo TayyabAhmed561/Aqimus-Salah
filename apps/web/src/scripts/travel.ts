@@ -2,7 +2,14 @@
  * /travel: the visitor's own settings (from the link, or the last one made in
  * this browser) moved to where they are now, as a "Travel" feed.
  */
-import { buildPreview, calendarLinks, decode, withCity, type City } from '@aqimus/core';
+import {
+  buildPreview,
+  calendarLinks,
+  decode,
+  unpinChoices,
+  withCity,
+  type City,
+} from '@aqimus/core';
 import { SITE } from '../site';
 import { initCityPicker } from './city-picker';
 import { recallSettings } from './storage';
@@ -11,7 +18,8 @@ import { fillLinks, renderEvents } from './preview';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $<HTMLParagraphElement>('travel-status');
-const home = decode(location.search.length > 1 ? location.search : recallSettings());
+// Automatic choices follow the trip: the method recommended there, not at home.
+const home = unpinChoices(decode(location.search.length > 1 ? location.search : recallSettings()));
 
 function showTrip(city: City) {
   const trip = { ...withCity(home, city), travel: true };

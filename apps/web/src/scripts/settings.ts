@@ -10,6 +10,8 @@ import {
   encode,
   isLocated,
   resolveMethod,
+  suggestedAsr,
+  unpinChoices,
   withCity,
   type City,
   type LocatedSettings,
@@ -18,6 +20,7 @@ import {
 } from '@aqimus/core';
 import { SITE } from '../site';
 import { initCityPicker } from './city-picker';
+import { initJumuahTimes } from './jumuah-times';
 import { rememberSettings } from './storage';
 import { applyParams, readParams } from './form-params';
 import { locateCity, locationErrorMessage } from './locate';
@@ -34,10 +37,16 @@ const copyButton = $<HTMLButtonElement>('copy-link');
 
 const regionName = new Intl.DisplayNames(['en'], { type: 'region' });
 
+const jumuah = initJumuahTimes(form);
+
 let current: Settings = decode('');
+// Asr is suggested by country until the visitor picks it (or arrives with a link that has it).
+let asrChosen = location.search.length > 1;
 
 function setCity(city: City) {
-  applyParams(form, new URLSearchParams(encode(withCity(decode(readParams(form)), city))));
+  const moved = withCity(decode(readParams(form)), city);
+  if (!asrChosen) moved.asr = suggestedAsr(city.cc);
+  applyParams(form, new URLSearchParams(encode(moved)));
   cityInput.value = city.label;
   status.textContent = '';
   update();
@@ -46,8 +55,10 @@ function setCity(city: City) {
 function renderMethod(s: Settings) {
   methodLine.hidden = !isLocated(s);
   if (!isLocated(s)) return;
-  const method = METHODS[resolveMethod(s.method, s.cc)].label;
-  const why = s.method === 'auto' && s.cc ? ` (recommended for ${regionName.of(s.cc)})` : '';
+  const resolved = resolveMethod(s.method, s.cc);
+  const recommended = resolved === resolveMethod('auto', s.cc);
+  const why = recommended && s.cc ? ` (recommended for ${regionName.of(s.cc)})` : '';
+  const method = METHODS[resolved].label;
   methodLine.replaceChildren(`Method: ${method}${why} · `);
   const change = document.createElement('a');
   change.href = '#advanced';
@@ -59,8 +70,10 @@ function renderMethod(s: Settings) {
 /** No usable location yet: nothing to preview, nothing to add. */
 function showEmpty() {
   $('preview-empty').hidden = false;
+  $('preview-name').hidden = true;
   $('preview-body').hidden = true;
   copyButton.disabled = true;
+  $('copy-status').textContent = '';
   for (const a of linkEls) {
     a.removeAttribute('href');
     a.setAttribute('aria-disabled', 'true');
@@ -70,9 +83,13 @@ function showEmpty() {
 function showLocated(s: LocatedSettings, preview: Preview) {
   const { name } = preview;
   $('preview-empty').hidden = true;
+  $('preview-name').hidden = false;
   $('preview-body').hidden = false;
-  $('preview-name').textContent =
-    `Today: ${name.transliteration} (${name.meaning}) · Name ${name.number} of 99 · ${preview.hijri.label}`;
+  $('preview-arabic').textContent = name.arabic;
+  $('preview-translit').textContent = name.transliteration;
+  $('preview-meaning').textContent = name.meaning;
+  $('preview-meta').textContent =
+    `Name ${name.number} of 99 · ${preview.hijri.label} · ${preview.location}`;
   renderEvents($<HTMLOListElement>('preview-events'), preview, s.tz);
   $('preview-coworker').textContent = coworkerView(s, preview.events[0]?.summary ?? '');
 
@@ -83,6 +100,7 @@ function showLocated(s: LocatedSettings, preview: Preview) {
 
 function update() {
   current = decode(readParams(form));
+  jumuah.sync(current);
   renderMethod(current);
   const preview = isLocated(current) ? buildPreview(current, new Date(), SITE) : null;
   if (isLocated(current) && preview) showLocated(current, preview);
@@ -90,12 +108,17 @@ function update() {
 }
 
 // Prefill from the link ("Edit my calendar settings" lands here), normalized by core.
-const prefill = decode(location.search);
+// A calendar link has its method pinned; where that is still the automatic
+// choice, show "Automatic" so it keeps following the city.
+const prefill = unpinChoices(decode(location.search));
 applyParams(form, new URLSearchParams(encode(prefill)));
 cityInput.value = prefill.loc;
 
 initCityPicker(cityInput, $<HTMLUListElement>('city-results'), setCity);
 form.addEventListener('input', update);
+for (const radio of form.querySelectorAll('input[name="asr"]')) {
+  radio.addEventListener('change', () => (asrChosen = true));
+}
 form.addEventListener('change', update);
 
 $('use-location').addEventListener('click', async () => {

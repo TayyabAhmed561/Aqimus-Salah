@@ -4,200 +4,317 @@
  * the form *is* the feed link: scripts/settings.ts turns FormData into
  * URLSearchParams and lets core's decode() do all parsing and validation.
  * Initial state is rendered from DEFAULTS, so it works the same without a query.
+ *
+ * Layout: the four choices most people make are always visible as tap targets;
+ * everything else waits under "More options". The preview and the add buttons
+ * sit beside the form on wide screens and below it on phones.
  */
 import { DEFAULTS, METHODS } from '@aqimus/core';
 import CityPicker from './CityPicker.astro';
+import JumuahTimes from './JumuahTimes.astro';
 
 const d = DEFAULTS;
 const methods = Object.entries(METHODS).map(([id, m]) => [id, m.label]);
 const extras = [
-  ['r', 'ramadan', 'Ramadan: suhoor ends and iftar'],
-  ['s', 'shurooq', 'Shurūq (sunrise, when Fajr time ends)'],
+  ['r', 'ramadan', 'Ramadan suhoor & iftar'],
+  ['t', 'tahajjud', 'Tahajjud'],
+  ['s', 'shurooq', 'Shurūq (Fajr ends)'],
   ['i', 'ishraq', 'Ishrāq / Ḍuḥā'],
-  ['t', 'tahajjud', 'Tahajjud (last third of the night)'],
-  ['f', 'fasts', 'Sunnah fasts (a note the evening before)'],
-  ['k', 'fridayPrep', 'Friday prep (Thursday evening)'],
+  ['f', 'fasts', 'Sunnah fasts'],
+  ['k', 'fridayPrep', 'Friday prep'],
 ] as const;
 const adjustments = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const reminders = [
-  [30, '30 minutes before'],
-  [10, '10 minutes before'],
+  [30, '30 min before'],
+  [10, '10 min before'],
   [0, 'At prayer time'],
 ] as const;
+const titleStyles = [
+  ['meaning', 'With meaning', 'Meeting with Ar-Raḥmān (The Most Merciful)'],
+  ['name', 'Name only', 'Meeting with Ar-Raḥmān'],
+  ['arabic', 'With Arabic', 'Meeting with الرَّحْمَٰن (Ar-Raḥmān)'],
+] as const;
+import { sitePath } from '../site';
 ---
 
-<form id="settings" class="settings" novalidate>
-  <!-- 1. Location -->
-  <fieldset>
-    <legend>1. Where do you pray?</legend>
-    <CityPicker id="city" label="City" />
-    <button type="button" class="button" id="use-location">Use my location</button>
-    <input type="hidden" name="lat" />
-    <input type="hidden" name="lng" />
-    <input type="hidden" name="tz" />
-    <input type="hidden" name="cc" />
-    <input type="hidden" name="loc" />
-    <p id="location-status" class="muted" aria-live="polite"></p>
-    <p id="method-line" class="muted" hidden></p>
-  </fieldset>
-
-  <!-- 2. Prayer times -->
-  <fieldset>
-    <legend>2. Asr time</legend>
-    <div class="segmented" role="radiogroup" aria-label="Asr">
-      <label><input type="radio" name="asr" value="std" checked={d.asr === 'std'} /> Standard</label>
-      <label><input type="radio" name="asr" value="han" checked={d.asr === 'han'} /> Hanafi</label>
+<section id="setup" class="studio" aria-labelledby="setup-title">
+  <form id="settings" class="panel" novalidate>
+    <div class="panel-head">
+      <h2 id="setup-title">Set up your calendar</h2>
+      <p class="muted">Four quick choices. You can change them any time.</p>
     </div>
-    <p class="muted small">
-      Standard: Shāfiʿī, Mālikī and Ḥanbalī. Hanafi Asr is later in the afternoon.
-    </p>
 
-    <details id="advanced">
-      <summary>Advanced: method, Isha, high latitudes, adjustments</summary>
-      <label class="row"
-        >Calculation method
-        <select name="m">
-          <option value="auto" selected>Automatic for my country</option>
-          {methods.map(([id, label]) => <option value={id}>{label}</option>)}
-        </select>
-      </label>
-      <p class="muted small">
-        Your local masjid may use a different method. Compare today’s times with your masjid and
-        adjust if needed.
-      </p>
-      <div class="row" role="radiogroup" aria-label="Isha twilight">
-        Isha
-        <label><input type="radio" name="isha" value="std" checked /> Standard</label>
-        <label><input type="radio" name="isha" value="late" /> Later (white twilight)</label>
+    <!-- 1. Location -->
+    <fieldset class="step">
+      <legend><span class="num">1</span> Where do you pray?</legend>
+      <div class="city-row">
+        <CityPicker id="city" label="City" hideLabel />
+        <button type="button" class="button locate" id="use-location">
+          <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path
+              d="M12 2v3m0 14v3M2 12h3m14 0h3M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Zm0-3.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
+            ></path></svg
+          >
+          Use my location
+        </button>
       </div>
-      <label class="row"
-        >High-latitude rule
-        <select name="hlr">
-          <option value="auto" selected>Automatic</option>
-          <option value="mid">Middle of the night</option>
-          <option value="sev">Seventh of the night</option>
-          <option value="ang">Twilight angle</option>
-        </select>
-      </label>
-      <fieldset class="adjust">
-        <legend>Adjust times (minutes, −30 to +30)</legend>
+      <input type="hidden" name="lat" />
+      <input type="hidden" name="lng" />
+      <input type="hidden" name="tz" />
+      <input type="hidden" name="cc" />
+      <input type="hidden" name="loc" />
+      <p id="location-status" class="muted small" aria-live="polite"></p>
+      <p id="method-line" class="muted small" hidden></p>
+    </fieldset>
+
+    <!-- 2. Asr -->
+    <fieldset class="step">
+      <legend><span class="num">2</span> Asr time</legend>
+      <div class="choices">
+        <label class="choice">
+          <input class="visually-hidden" type="radio" name="asr" value="std" checked={d.asr === 'std'} />
+          <span class="choice-title">Standard</span>
+          <span class="choice-sub">Shāfiʿī, Mālikī, Ḥanbalī</span>
+        </label>
+        <label class="choice">
+          <input class="visually-hidden" type="radio" name="asr" value="han" checked={d.asr === 'han'} />
+          <span class="choice-title">Hanafi</span>
+          <span class="choice-sub">Later in the afternoon</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <!-- 3. Reminders -->
+    <fieldset class="step">
+      <legend><span class="num">3</span> Remind me</legend>
+      <input type="hidden" name="rem" value="" />
+      <div class="chips">
         {
-          adjustments.map((label) => (
-            <label>
-              {label}
-              <input type="number" name="adj" value="0" min="-30" max="30" step="1" inputmode="numeric" />
+          reminders.map(([minutes, label]) => (
+            <label class="chip">
+              <input
+                class="visually-hidden"
+                type="checkbox"
+                name="rem"
+                value={minutes}
+                checked={d.reminders.includes(minutes)}
+              />
+              <span>{label}</span>
             </label>
           ))
         }
-      </fieldset>
-    </details>
-  </fieldset>
-
-  <!-- 3. On my calendar -->
-  <fieldset>
-    <legend>3. On my calendar</legend>
-    <p class="always">
-      <strong>Always on:</strong> Fajr, Dhuhr, Asr, Maghrib and Isha, each titled with that day’s
-      name of Allah.
-    </p>
-    <div class="toggle">
-      <input type="hidden" name="jo" value="0" />
-      <label><input type="checkbox" name="jo" value="1" checked={d.jumuahOn} /> Jumuʿah on Fridays (instead of Dhuhr)</label>
-      <div class="times">
-        <label>Masjid time <input type="time" name="j" /></label>
-        <label>Summer time <input type="time" name="js" /></label>
       </div>
-      <p class="muted small">Leave empty to use Dhuhr time. Summer time is used while daylight saving is on.</p>
-    </div>
-    <input type="hidden" name="x" value="" />
-    {
-      extras.map(([letter, key, label]) => (
-        <label class="toggle">
-          <input type="checkbox" name="x" value={letter} checked={d.extras[key]} /> {label}
-        </label>
-      ))
-    }
-  </fieldset>
+    </fieldset>
 
-  <!-- 4. Reminders -->
-  <fieldset>
-    <legend>4. Reminders</legend>
-    <input type="hidden" name="rem" value="" />
-    {
-      reminders.map(([minutes, label]) => (
-        <label class="toggle">
-          <input type="checkbox" name="rem" value={minutes} checked={d.reminders.includes(minutes)} /> {label}
-        </label>
-      ))
-    }
-    <div class="segmented" role="radiogroup" aria-label="Event length">
-      Length
-      {
-        [10, 15, 20].map((n) => (
-          <label>
-            <input type="radio" name="len" value={n} checked={d.len === n} /> {n} min
+    <!-- 4. Extras -->
+    <fieldset class="step">
+      <legend><span class="num">4</span> Also add <span class="optional">optional</span></legend>
+      <p class="muted small always">
+        Fajr, Dhuhr, Asr, Maghrib and Isha are always included.
+      </p>
+      <JumuahTimes />
+      <input type="hidden" name="x" value="" />
+      <div class="chips">
+        {
+          extras.map(([letter, key, label]) => (
+            <label class="chip">
+              <input
+                class="visually-hidden"
+                type="checkbox"
+                name="x"
+                value={letter}
+                checked={d.extras[key]}
+              />
+              <span>{label}</span>
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+
+    <!-- Everything else -->
+    <details id="advanced" class="more">
+      <summary>
+        <span>More options</span>
+        <span class="muted small">Title style, privacy, calculation, Hijri date</span>
+      </summary>
+
+      <div class="more-body">
+        <fieldset class="sub">
+          <legend>Event title</legend>
+          <div class="title-styles">
+            {
+              titleStyles.map(([value, label, example]) => (
+                <label class="choice wide">
+                  <input
+                    class="visually-hidden"
+                    type="radio"
+                    name="ts"
+                    value={value}
+                    checked={value === 'meaning'}
+                  />
+                  <span class="choice-title">{label}</span>
+                  <span class="choice-sub">Dhuhr · {example}</span>
+                </label>
+              ))
+            }
+          </div>
+          <p class="muted small">The name of Allah is always in the title. That’s the heart of this.</p>
+        </fieldset>
+
+        <fieldset class="sub">
+          <legend>Meeting length</legend>
+          <div class="chips">
+            {
+              [10, 15, 20].map((n) => (
+                <label class="chip">
+                  <input class="visually-hidden" type="radio" name="len" value={n} checked={d.len === n} />
+                  <span>{n} min</span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="sub">
+          <legend>What coworkers see</legend>
+          <div class="chips">
+            <label class="chip">
+              <input class="visually-hidden" type="radio" name="vis" value="pri" checked />
+              <span>Private</span>
+            </label>
+            <label class="chip">
+              <input class="visually-hidden" type="radio" name="vis" value="pub" />
+              <span>Public</span>
+            </label>
+            <span class="divider" aria-hidden="true"></span>
+            <label class="chip">
+              <input class="visually-hidden" type="radio" name="busy" value="1" checked />
+              <span>Show as busy</span>
+            </label>
+            <label class="chip">
+              <input class="visually-hidden" type="radio" name="busy" value="0" />
+              <span>Show as free</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="sub">
+          <legend>Calculation</legend>
+          <label class="field"
+            >Method
+            <select name="m">
+              <option value="auto" selected>Automatic for my country</option>
+              {methods.map(([id, label]) => <option value={id}>{label}</option>)}
+            </select>
           </label>
-        ))
-      }
-    </div>
-  </fieldset>
+          <div class="pair">
+            <label class="field"
+              >Isha
+              <select name="isha">
+                <option value="std" selected>Standard</option>
+                <option value="late">Later (white twilight)</option>
+              </select>
+            </label>
+            <label class="field"
+              >High latitudes
+              <select name="hlr">
+                <option value="auto" selected>Automatic</option>
+                <option value="mid">Middle of the night</option>
+                <option value="sev">Seventh of the night</option>
+                <option value="ang">Twilight angle</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted small">
+            Your masjid may use a different method. Compare today’s times with theirs and adjust
+            below if needed.
+          </p>
+          <label class="field"
+            >Hijri date (Ramadan and fasts)
+            <select name="hj">
+              <option value="0" selected>As calculated (Umm al-Qura)</option>
+              <option value="-1">One day behind: the month starts a day later here</option>
+              <option value="1">One day ahead: the month starts a day earlier here</option>
+            </select>
+          </label>
+          <fieldset class="adjust">
+            <legend class="small">Adjust by minutes (−30 to +30)</legend>
+            {
+              adjustments.map((label) => (
+                <label>
+                  {label}
+                  <input type="number" name="adj" value="0" min="-30" max="30" step="1" inputmode="numeric" />
+                </label>
+              ))
+            }
+          </fieldset>
+        </fieldset>
+      </div>
+    </details>
+  </form>
 
-  <!-- 5. Title style -->
-  <fieldset>
-    <legend>5. Title style</legend>
-    <label class="toggle"><input type="radio" name="ts" value="meaning" checked /> With meaning: Dhuhr · Meeting with Ar-Raḥmān (The Most Merciful)</label>
-    <label class="toggle"><input type="radio" name="ts" value="name" /> Name only: Dhuhr · Meeting with Ar-Raḥmān</label>
-    <label class="toggle"><input type="radio" name="ts" value="arabic" /> With Arabic: Dhuhr · Meeting with <span class="arabic" lang="ar">الرَّحْمَٰن</span> (Ar-Raḥmān)</label>
-    <p class="muted small">The name of Allah is always in the title. That’s the heart of this.</p>
-  </fieldset>
+  <aside class="side" aria-label="Preview and add">
+    <!-- Live preview -->
+    <section class="preview" aria-labelledby="preview-title">
+      <div class="preview-head">
+        <p id="preview-title" class="eyebrow">Your calendar today</p>
+        <div id="preview-empty" class="empty">
+          <p class="arabic" lang="ar">بِسْمِ ٱللَّٰهِ</p>
+          <p>Choose your city to see today’s meetings.</p>
+        </div>
+        <div id="preview-name" class="name" hidden>
+          <p id="preview-arabic" class="arabic" lang="ar"></p>
+          <p class="translit"><span id="preview-translit"></span></p>
+          <p id="preview-meaning" class="meaning"></p>
+          <p id="preview-meta" class="meta"></p>
+        </div>
+      </div>
+      <div id="preview-body" class="preview-body" hidden>
+        <ol id="preview-events" class="events"></ol>
+        <p class="muted small" id="preview-coworker"></p>
+      </div>
+      <div class="skeleton" id="preview-skeleton" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </section>
 
-  <!-- 6. Coworkers -->
-  <fieldset>
-    <legend>6. What coworkers see</legend>
-    <div class="segmented" role="radiogroup" aria-label="Visibility">
-      <label><input type="radio" name="vis" value="pri" checked /> Private</label>
-      <label><input type="radio" name="vis" value="pub" /> Public</label>
-    </div>
-    <div class="segmented" role="radiogroup" aria-label="Show as">
-      Show as
-      <label><input type="radio" name="busy" value="1" checked /> Busy</label>
-      <label><input type="radio" name="busy" value="0" /> Free</label>
-    </div>
-  </fieldset>
-</form>
-
-<!-- 7. Live preview -->
-<section class="preview card" aria-labelledby="preview-title">
-  <h2 id="preview-title">Today on your calendar</h2>
-  <p id="preview-empty" class="muted">Choose a city to see today’s meetings.</p>
-  <div id="preview-body" hidden>
-    <p id="preview-name" class="name-line"></p>
-    <ol id="preview-events" class="events"></ol>
-    <p class="muted small" id="preview-coworker"></p>
-  </div>
-</section>
-
-<!-- 8. Add -->
-<section class="add" aria-labelledby="add-title">
-  <h2 id="add-title">Add to your calendar</h2>
-  <div class="buttons">
-    <a class="button primary" data-link="google" target="_blank" rel="noopener" aria-disabled="true">Google</a>
-    <a class="button primary" data-link="webcal" aria-disabled="true">Apple</a>
-    <a class="button primary" data-link="outlook" target="_blank" rel="noopener" aria-disabled="true">Outlook.com</a>
-    <a class="button" data-link="office365" target="_blank" rel="noopener" aria-disabled="true">Outlook (work)</a>
-    <button type="button" class="button" id="copy-link" disabled>Copy link</button>
-    <a class="button" data-link="download" aria-disabled="true">Download .ics</a>
-  </div>
-  <p id="copy-status" class="muted small" aria-live="polite"></p>
-  <p class="muted small">
-    Outlook keeps one reminder per event, so it uses your first one. The download is a 12-month
-    snapshot that does not update. <a href="/setup/other">Other apps</a>
-  </p>
-  <div id="google-step" class="note" hidden>
-    <strong>One more step for Google:</strong> Google doesn’t use reminders from subscribed
-    calendars. Open Google Calendar → Settings → your new “Salah” calendar → Event notifications,
-    and add 30 and 10 minutes. <a href="/setup/google">Full Google guide</a>
-  </div>
+    <!-- Add -->
+    <section class="add" aria-labelledby="add-title">
+      <h2 id="add-title">Add it once. It stays up to date.</h2>
+      <div class="apps">
+        <a class="app" data-link="webcal" aria-disabled="true">
+          <span class="dot" style="--c: #8a8f98"></span> Apple Calendar
+        </a>
+        <a class="app" data-link="google" target="_blank" rel="noopener" aria-disabled="true">
+          <span class="dot" style="--c: #4285f4"></span> Google Calendar
+        </a>
+        <a class="app" data-link="outlook" target="_blank" rel="noopener" aria-disabled="true">
+          <span class="dot" style="--c: #0f6cbd"></span> Outlook.com
+        </a>
+        <a class="app" data-link="office365" target="_blank" rel="noopener" aria-disabled="true">
+          <span class="dot" style="--c: #0f6cbd"></span> Outlook (work)
+        </a>
+      </div>
+      <div class="secondary">
+        <button type="button" class="linkish" id="copy-link" disabled>Copy link</button>
+        <span aria-hidden="true">·</span>
+        <a class="linkish" data-link="download" aria-disabled="true">Download .ics</a>
+        <span aria-hidden="true">·</span>
+        <a class="linkish" href={sitePath('/setup/other')}>Other apps</a>
+      </div>
+      <p id="copy-status" class="muted small" aria-live="polite"></p>
+      <div id="google-step" class="note" hidden>
+        <strong>One more step for Google:</strong> Google ignores reminders from subscribed calendars.
+        Open Google Calendar → Settings → your new “Salah” calendar → Event notifications, and add
+        30 and 10 minutes. <a href={sitePath('/setup/google')}>Full Google guide</a>
+      </div>
+      <p class="muted small fine">
+        Outlook keeps one reminder per event, so it uses your first one. The download is a 12-month
+        copy that doesn’t update.
+      </p>
+    </section>
+  </aside>
 </section>
 
 <script>
@@ -205,84 +322,422 @@ const reminders = [
 </script>
 
 <style>
-  .settings fieldset {
+  .studio {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+    scroll-margin-top: 1rem;
+  }
+  @media (min-width: 60rem) {
+    .studio {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 2rem;
+    }
+    .side {
+      position: sticky;
+      top: 1rem;
+    }
+  }
+
+  /* The form card: a ticket with a dashed inner border, like a printed pass. */
+  .panel {
+    position: relative;
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: clamp(1.1rem, 3vw, 2rem);
+    box-shadow: var(--shadow);
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    border: 1.5px dashed color-mix(in oklab, var(--gold) 45%, transparent);
+    border-radius: 18px;
+    pointer-events: none;
+  }
+  .panel-head h2 {
+    margin: 0;
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
+  }
+  .panel-head p {
+    margin: 0.25rem 0 0;
+  }
+
+  /* A fieldset's padding sits below its legend, so steps are spaced with
+     margins and the legend rides on the dividing line. */
+  .step {
     border: 0;
-    margin: 0 0 1.75rem;
+    margin: 1.6rem 0 0;
     padding: 0;
+    min-width: 0;
+  }
+  .step + .step {
+    margin-top: 1.5rem;
+    border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
   }
   legend {
-    font-weight: 700;
-    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0;
+    font-weight: 650;
+    font-size: 1.08rem;
+    margin-bottom: 0.75rem;
+  }
+  .num {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    color: var(--accent-fg);
+    background: linear-gradient(145deg, var(--gold), var(--accent));
+  }
+  .optional {
+    font-weight: 500;
+    font-size: 0.8rem;
+    color: var(--gold-ink);
+    background: var(--warn-soft);
+    border-radius: 999px;
+    padding: 0.05rem 0.55rem;
+  }
+  .always {
+    margin: -0.35rem 0 0.7rem;
+  }
+
+  .city-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: end;
+  }
+  .city-row > :global(.city) {
+    flex: 1 1 16rem;
+    margin: 0;
+  }
+  .locate {
+    min-height: 52px;
+  }
+  .locate svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+  #location-status:empty,
+  #method-line:empty {
+    display: none;
+  }
+
+  .title-styles {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .divider {
+    width: 1px;
+    align-self: stretch;
+    margin-inline: 0.25rem;
+    background: var(--border);
+  }
+
+  /* More options */
+  .more {
+    margin-top: 1.6rem;
+    border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+    padding-top: 0.6rem;
+  }
+  summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.75rem;
+    min-height: 44px;
+    padding-block: 0.6rem;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 650;
+    color: var(--accent);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary > span:first-child::after {
+    content: '';
+    display: inline-block;
+    width: 0.45em;
+    height: 0.45em;
+    margin-left: 0.5em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.2em) rotate(45deg);
+    transition: transform 0.2s ease;
+  }
+  .more[open] summary > span:first-child::after {
+    transform: translateY(0.05em) rotate(-135deg);
+  }
+  .more-body {
+    display: grid;
+    gap: 1.4rem;
+    padding: 0.6rem 0 0.4rem;
+  }
+  .sub {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .sub > legend {
+    font-size: 0.98rem;
+    margin-bottom: 0.55rem;
+  }
+  .pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+  }
+  .field {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.9rem;
+    font-weight: 550;
+  }
+  .field {
     margin-bottom: 0.6rem;
   }
-  label {
-    cursor: pointer;
+  .field select {
+    width: 100%;
+    font-weight: 400;
   }
-  .segmented,
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem 1rem;
-    margin: 0.5rem 0;
-  }
-  .segmented label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-height: 44px;
-  }
-  .toggle {
-    display: block;
-    padding: 0.45rem 0;
-  }
-  .times {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    margin: 0.4rem 0 0 1.7rem;
-  }
-  .toggle > .small {
-    margin-left: 1.7rem;
+  .pair .field {
+    flex: 1 1 12rem;
   }
   .adjust {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
     gap: 0.5rem;
+    border: 0;
+    padding: 0;
+    margin: 0.4rem 0 0;
   }
   .adjust legend {
-    font-size: 1rem;
-    font-weight: 600;
+    font-weight: 550;
+    margin-bottom: 0.4rem;
   }
   .adjust label {
     display: grid;
     gap: 0.2rem;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
   }
   .adjust input {
     width: 100%;
   }
-  details {
-    margin-top: 0.75rem;
+
+  /* The preview: a day view under a gradient band with today's name. */
+  .side {
+    display: grid;
+    gap: 1rem;
   }
-  summary {
-    cursor: pointer;
-    color: var(--accent);
-    min-height: 44px;
+  .preview {
+    overflow: hidden;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .preview-head {
+    position: relative;
+    padding: 1.2rem 1.4rem 1.3rem;
+    color: #fffaf1;
+    background:
+      radial-gradient(120% 140% at 100% 0%, color-mix(in oklab, var(--gold) 85%, transparent), transparent 55%),
+      radial-gradient(90% 120% at 0% 100%, #0f3b2b, transparent 70%),
+      linear-gradient(140deg, #1d6a4e, #2f7d5b 55%, #b9772f);
+    overflow: hidden;
+  }
+  .preview-head::after {
+    /* a large faint eight-pointed star in the corner */
+    content: '';
+    position: absolute;
+    right: -2.5rem;
+    top: -2.5rem;
+    width: 11rem;
+    height: 11rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23fffaf1' stroke-width='.35'%3E%3Cpath d='M16 2.5 20.5 7h5v5l4 4-4 4v5h-5L16 29.5 11.5 25h-5v-5l-4-4 4-4V7h5z'/%3E%3Ccircle cx='16' cy='16' r='5'/%3E%3Cpath d='M6.5 7h19v18h-19z M16 2.5 29.5 16 16 29.5 2.5 16z' stroke-opacity='.6'/%3E%3C/g%3E%3C/svg%3E")
+      center / contain no-repeat;
+    opacity: 0.35;
+  }
+  .preview-head p {
+    margin: 0;
+    position: relative;
+  }
+  .eyebrow {
+    font-size: 0.78rem;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+  .preview-head .arabic {
+    font-size: 2.6rem;
+    line-height: 1.5;
+    text-align: left;
+    margin-top: 0.6rem !important;
+  }
+  .empty .arabic {
+    font-size: 2rem;
+  }
+  .empty p:last-child {
+    opacity: 0.9;
+  }
+  .translit {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100;
+    font-size: 1.45rem;
+    font-weight: 560;
+    line-height: 1.2;
+  }
+  .meaning {
+    font-style: italic;
+    font-family: var(--font-display);
+    opacity: 0.92;
+  }
+  .meta {
+    margin-top: 0.5rem !important;
+    font-size: 0.85rem;
+    opacity: 0.8;
+  }
+  .preview-body {
+    padding: 1.1rem 1.2rem 0.6rem;
+  }
+  .preview-body > p {
+    margin: 0.8rem 0 0.4rem;
+  }
+  .skeleton {
+    display: grid;
+    gap: 0.45rem;
+    padding: 1.1rem 1.2rem 1.2rem;
+  }
+  .skeleton span {
+    height: 2.6rem;
+    margin-left: 5.2rem;
+    border-radius: 12px;
+    background: linear-gradient(90deg, var(--surface-2), var(--accent-soft), var(--surface-2));
+    background-size: 200% 100%;
+    animation: shimmer 2.4s ease-in-out infinite;
+  }
+  .skeleton span:nth-child(2n) {
+    margin-right: 2rem;
+  }
+  .preview-body:not([hidden]) ~ .skeleton {
+    display: none;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  /* Add buttons */
+  .add {
+    border-radius: 24px;
+    padding: 1.2rem 1.3rem 1rem;
+    background: color-mix(in oklab, var(--surface) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .add h2 {
+    margin: 0 0 0.85rem;
+    font-size: 1.3rem;
+  }
+  .apps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .app {
     display: flex;
     align-items: center;
+    gap: 0.6rem;
+    min-height: 52px;
+    padding: 0.6rem 0.9rem;
+    border-radius: 14px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 650;
+    font-size: 0.95rem;
+    text-decoration: none;
+    transition:
+      transform 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
   }
-  .always {
-    margin-top: 0;
+  .app:hover {
+    transform: translateY(-1px);
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
   }
-  .preview h2,
-  .add h2 {
-    margin-top: 0.2rem;
+  .app[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
   }
-  .name-line {
-    font-size: 1.1rem;
+  .dot {
+    flex: none;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 20%, transparent);
   }
-  .add {
-    margin-top: 2rem;
+  .secondary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    margin-top: 0.8rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .linkish {
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    padding: 0.4rem 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  .linkish:disabled,
+  .linkish[aria-disabled='true'] {
+    color: var(--muted);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  #copy-status:empty {
+    display: none;
+  }
+  .note {
+    margin-top: 0.75rem;
+  }
+  .fine {
+    margin: 0.75rem 0 0;
+  }
+
+  @media (max-width: 22rem) {
+    .apps,
+    .choices {
+      grid-template-columns: 1fr;
+    }
   }
 </style>

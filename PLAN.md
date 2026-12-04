@@ -167,7 +167,7 @@ This handles DST changes, the seasonal drift of a minute or two a day, and south
 ### 5.2 Settings that affect times
 | Setting | Values | Default |
 |---|---|---|
-| `method` | `auto`, `isna`, `mwl`, `umm_al_qura`, `egyptian`, `karachi`, `dubai`, `qatar`, `kuwait`, `singapore`, `turkey`, `tehran`, `moonsighting`, `jafari` | `auto` (by country, see 5.3) |
+| `method` | `auto`, `isna`, `mwl`, `umm_al_qura`, `egyptian`, `karachi`, `dubai`, `qatar`, `kuwait`, `singapore`, `jakim`, `turkey`, `france15`, `uoif`, `tehran`, `moonsighting`, `jafari` | `auto` (by country, see 5.3) |
 | `asr` | `standard` (Shāfiʿī/Mālikī/Ḥanbalī: shadow = 1× object) · `hanafi` (shadow = 2× object) | `standard` |
 | `isha` | `standard` · `later` (white twilight / *shafaq abyaḍ*) | `standard` |
 | `hlr` (high-latitude rule) | `auto`, `middle_of_night`, `seventh_of_night`, `twilight_angle` | `auto` (adhan's `HighLatitudeRule.recommended()` when latitude > 48°, else none). **VERIFY** the function name. |
@@ -180,26 +180,34 @@ Implementation notes:
 
 > **Verified (Phase 1):**
 > - `HighLatitudeRule.recommended(coords)` exists. It returns `SeventhOfTheNight` when latitude > 48, otherwise `MiddleOfTheNight`. adhan has no "none" option: `MiddleOfTheNight` is its default and acts only as a safety bound, so it makes no difference at low latitudes. `recommended()` only checks northern latitudes, so core passes `|lat|`. `PolarCircleResolution.AqrabBalad` is also set, so places inside the polar circles (e.g. Tromsø at midsummer) still get times.
-> - `maghribAngle` is supported (Tehran uses 4.5°). `jafari` = `new CalculationParameters('Other', 16, 14, 0, 4)`. **Still to do:** compare against a published Jaʿfarī timetable.
+> - `maghribAngle` is supported (Tehran uses 4.5°). `jafari` = `new CalculationParameters('Other', 16, 14, 0, 4)`. Compared with al-Khoei London (December 2026): see §5.3.
 > - `isha: later`: `params.shafaq = Shafaq.Abyad`, which adhan applies **only** to `MoonsightingCommittee`. Other angle-based methods have the Isha angle raised to 18°. Interval-based methods (Umm al-Qura, Qatar) are left unchanged.
 
 ### 5.3 Default method by country (`content/method-defaults.json`)
-Starting point. These are editable data, not code:
+Starting point. These are editable data, not code. Links pin the resolved method (§9.1), so changing a default here only affects new subscriptions.
 
-| Countries | Default |
-|---|---|
-| CA, US | `isna` |
-| GB, IE | `moonsighting` |
-| SA | `umm_al_qura` |
-| AE | `dubai` |
-| QA | `qatar` |
-| KW | `kuwait` |
-| EG | `egyptian` |
-| PK, IN, BD, AF | `karachi` |
-| TR | `turkey` |
-| SG, MY, BN, ID | `singapore` |
-| IR | `tehran` |
-| everything else | `mwl` |
+| Countries | Default | Evidence (checked December 2026) |
+|---|---|---|
+| CA, US | `isna` (15°/15°) | ADAMS Center, Virginia: all six times within 2 min. No Canadian timetable could be read (ISNA Canada refused the fetch). |
+| GB, IE | `moonsighting` | London Unified Prayer Timetable (East London Mosque and others): within 3 min in June and December, 8 min in March. The 18°/17° methods put June Fajr an hour later. Ireland not confirmed. |
+| FR | `france15` (15°/15°) | Grande Mosquée de Paris, December 2026: within 0–6 min all month. 18° (the angle apps attribute to it) is 15–25 min off; UOIF's 12° (offered as `uoif`) is 14–23 min off. |
+| DE | `turkey` (Diyanet) | DITIB mosques follow Diyanet, which publishes times for German towns. Giessen: within 2 min in winter and spring, Isha 6–8 min later. Summer differs (see below). |
+| MY | `jakim` (Subuh 18°, Isyak 18°) | Malaysia moved Subuh from 20° to 18° in 2019 (JAKIM-led study). JAKIM e-Solat, Kuala Lumpur: within 2 min. The 20° `singapore` method was 11 min early. |
+| SA | `umm_al_qura` | Verified in Phase 1. |
+| AE | `dubai` | Not confirmed: the Awqaf and IACAD pages couldn't be read. |
+| QA, KW, EG, IR | `qatar`, `kuwait`, `egyptian`, `tehran` | National presets; not re-checked. |
+| PK, IN, BD, AF | `karachi` | Not re-checked (Pakistan Meteorological Department was down). |
+| TR | `turkey` | Diyanet; its Asr is the standard (first-shadow) Asr, confirmed by the Giessen times. |
+| SG, BN, ID | `singapore` (20°/18°) | Indonesia's Kemenag still uses 20°; not re-checked. |
+| everything else | `mwl` | Includes NL, BE, the Nordics, AU and NZ, where no published method could be confirmed (see below). |
+
+**Hanafi Asr** is preselected on the settings screen for PK, IN, BD and AF (`hanafiAsr` in the same file). The choice stays visible as step 2, and a link always carries the Asr actually chosen.
+
+**Not confirmed** (kept on `mwl`, worth asking local mosques): Netherlands and Belgium (no published method found; Mawaqit mosques each choose their own), Norway (Islamsk Råd Norge says its common timetable is still being developed; its Oslo times for 4 Dec 2026 match no standard method: Fajr 06:32, Isha 17:32, and its Asr looks Hanafi), Sweden and Denmark (pages unreadable), Australia and New Zealand (no stated method found).
+
+**High latitudes in summer (open decision).** Above 48° the automatic rule is "seventh of the night", and adhan applies it as a limit even on days when the true 18°/17° time exists. Against Diyanet's Giessen (50.6°N) times: on 1 May Diyanet has Fajr 03:56 and Isha 22:37; true 18°/17° gives 03:38/22:59; seventh of the night gives 04:41/22:05. On 21 June: Diyanet 03:36/23:08, seventh 04:08/22:46, twilight-angle rule 02:57/23:49. So in summer our Isha is up to ~30 min *earlier* and Fajr up to ~45 min *later* than Diyanet's. That's the riskier direction for Isha's validity and for fasting. The twilight-angle rule errs the other way by a similar amount, and no published method reproduces Diyanet's summer times. Diyanet and the European Council for Fatwa (Istanbul congress, September 2021) set 18°/17° and say missing times are "estimated", without publishing the formula. The UK is unaffected, because `moonsighting` has its own seasonal rule and matches London's timetable in June. **Decide before launch**, because links pin the rule.
+
+**Jaʿfarī** (16° / 14° / Maghrib 4°): compared with the al-Khoei Foundation's London times for 4 Dec 2026, Fajr is 7 min earlier and Maghrib 10 min later (al-Khoei: Maghrib = sunset + 15 min). Both differences are on the cautious side. No timetable stating its parameters was found, and praytimes.org's methods page now returns 404. Still for a Jaʿfarī reviewer.
 
 The website must show the chosen method and make it easy to change. Note on the site: "Your local masjid may use a different method. Compare today's times with your masjid and adjust if needed."
 
@@ -289,6 +297,7 @@ Edit my calendar settings → {SITE}/?{currentParams}
 - If a name has no verified ayah yet (`ayah: null`), leave that line out. Never make one up.
 - Jumuʿah adds: `Jumuʿah time is the one you entered. Check with your masjid.`
 - **Measured (Phase 1):** the fixed parts of the template plus the edit link take ~550 characters. To stay near 900, reviewed content is limited to an ayah translation ≤ 160 characters and "before you stand" ≤ 140 (`CONTENT_LIMITS`, enforced by `validate-content`). The worst realistic case (the longest name plus the Friday note) is ~911 characters. Links leave `,` `:` `/` unescaped to keep them short.
+- **Updated (December 2026):** with the real address (`https://tayyabahmed561.github.io/Aqimus-Salah`) and the pinned edit link (§9.1), the worst realistic case is ~1,040 characters, and a draft name's description is ~440. Accepted rather than dropping a link; tests bound it at 1,100.
 
 ### 7.4 ICS details (RFC 5545)
 - `VCALENDAR` headers: `PRODID`, `VERSION:2.0`, `CALSCALE:GREGORIAN`, `METHOD:PUBLISH`, `X-WR-CALNAME:Salah · Meeting with your Rabb ({City})`, `X-WR-CALDESC`, `REFRESH-INTERVAL;VALUE=DURATION:PT12H`, `X-PUBLISHED-TTL:PT12H`.
@@ -350,6 +359,7 @@ All settings are encoded in the feed URL. The server stores nothing.
 | `js` | Jumuʿah summer time | `HH:MM`, used when the date is in DST at `tz` | empty |
 | `jo` | Jumuʿah on | `1`/`0` | `1` |
 | `x` | extras | letters: `s` Shurūq, `i` Ishrāq, `t` Tahajjud, `r` Ramadan, `f` Sunnah fasts, `k` Friday prep | `r` |
+| `hj` | Hijri date adjustment for local moon sighting | `-1` (months start a day later locally) · `0` · `1` | `0` |
 | `rem` | reminders | comma list of minutes: `30,10` (`0` = at start) | `30,10` |
 | `len` | event length | `10` · `15` · `20` | `15` |
 | `vis` | visibility | `pri` · `pub` | `pri` |
@@ -358,7 +368,9 @@ All settings are encoded in the feed URL. The server stores nothing.
 | `lang` | content language | `en` (more later) | `en` |
 
 - `decode()` must be forgiving: unknown params are ignored and invalid values fall back to defaults. A feed must **never** fail because of a bad param. If `lat`/`lng`/`tz` are missing, return a small valid calendar with one event saying "Your link is incomplete. Set it up again at {SITE}".
-- `encode()` leaves out params that equal their defaults, to keep links short.
+- `encode()` always writes `v` and every choice that moves prayer times (`m`, `asr`, `isha`, `hlr`, `adj`). Anything else is left out when it equals its default, to keep links short. A link without `v` is read as version 1.
+- **Links are frozen once subscribed.** Calendar links carry *pinned* settings (`pinChoices()`): `m=auto` and `hlr=auto` are written as the method and rule they resolve to today, so improving a country default never moves an existing calendar. The settings screen does the reverse when it opens a link (`unpinChoices()`): a pinned value that still equals today's automatic choice shows as "Automatic", so changing city still picks the local method. The defaults in `DEFAULTS` are the version-1 defaults; changing one means a new `v`.
+- Event UIDs depend only on the date, the event type, the rounded location, the resolved method and the Asr choice, so pinning doesn't change them (a test freezes one UID).
 - **New features default to off for existing links**, so nobody's calendar changes unexpectedly. Exception: improvements to content or wording, which apply to everyone.
 
 ### 9.2 Feed endpoints (`apps/feed`)
@@ -569,9 +581,12 @@ Solution:
 These came up while building Phases 1–5. Work through them in this order:
 
 **Before deploying**
-- [ ] Choose the domain and update `config/site.ts`, `apps/web/astro.config.mjs` (`site`), the routes in `apps/feed/wrangler.toml`, and `gecko.id` in `apps/extension/public/manifest.json`.
+- [x] Hosting decided (December 2026): website on GitHub Pages (`tayyabahmed561.github.io/Aqimus-Salah`), feed on a Cloudflare Worker at its free `workers.dev` address, no domain. `config/site.ts` holds both addresses and the event-UID domain; Astro's `site`/`base` come from it; `gecko.id` is `aqimus-salah@tayyabahmed561.github.io`.
+- [ ] Create the Cloudflare account and choose its `workers.dev` subdomain; make `feedUrl` in `config/site.ts` and `name` in `apps/feed/wrangler.toml` match it.
+- [ ] Decide the high-latitude rule (§5.3) before launch: links pin it.
 - [ ] Set `anchorDate` in `config/site.ts` to the launch date (day 1 = Ar-Raḥmān).
-- [ ] `wrangler login`, then `pnpm --filter @aqimus/feed deploy`. Deploy `apps/web/dist` to Cloudflare Pages or GitHub Pages.
+- [ ] `wrangler login`, then `pnpm --filter @aqimus/feed deploy`. Make the repo public and set Pages → Source to "GitHub Actions" (`.github/workflows/pages.yml` deploys on push).
+- [ ] On the deployed Worker, measure CPU time per feed (free plan: 10 ms). Locally it's ~12 ms warm after the December 2026 optimisations (it was ~90 ms). Also check whether the Cache API works on `workers.dev` (two requests, compare `cf-cache-status` and timing): Cloudflare's docs disagree.
 
 **Calendar apps** (generate local samples with `pnpm gen:samples`, then use the deployed feed)
 - [ ] Import `samples/*.ics` into Apple Calendar and Google Calendar. Check the local times on DST days (Toronto 2027-03-14 and 11-07, London 03-28 and 10-31, Sydney 04-04 and 10-03), the titles, and that the 30- and 10-minute reminders appear in Apple.
@@ -591,7 +606,7 @@ These came up while building Phases 1–5. Work through them in this order:
 
 **Content** (scholar; see `REVIEW.md`)
 - [ ] Review all names and content. Settle the open decisions: name order, paired names such as Aḍ-Ḍārr and An-Nāfiʿ, and the fast-reminder exclusions.
-- [ ] Check the Jaʿfarī parameters against a published timetable.
+- [ ] Check the Jaʿfarī parameters with a Jaʿfarī reviewer (compared with al-Khoei London: Fajr 7 min earlier, Maghrib 10 min later; see §5.3).
 - [ ] Choose the Qur'an translation (licensed) and add the Tanzil text, with attribution.
 - [ ] Record audio for `/learn-salah`.
 

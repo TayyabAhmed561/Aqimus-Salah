@@ -1,25 +1,91 @@
+@import '@fontsource-variable/figtree/index.css';
+@import '@fontsource-variable/fraunces/soft.css';
+@import '@fontsource-variable/fraunces/soft-italic.css';
 @import '@aqimus/design/base.css';
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+/*
+ * The atmosphere: watercolour washes of saffron, sage and rose over cream,
+ * a faint eight-pointed-star lattice (drawn like pencil sketch lines, fading
+ * toward the middle), and a little paper grain. All fixed behind the content.
+ */
+body {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  isolation: isolate;
+}
+
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  background:
+    radial-gradient(
+      42rem 30rem at 6% -8%,
+      color-mix(in oklab, var(--gold) 42%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      38rem 34rem at 104% 6%,
+      color-mix(in oklab, var(--sage) 75%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      32rem 26rem at 88% 100%,
+      color-mix(in oklab, var(--rose) 28%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      36rem 30rem at -4% 96%,
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+}
+
+body::after {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%238e5212' stroke-opacity='.16' stroke-width='.8'%3E%3Crect x='34' y='34' width='52' height='52'/%3E%3Cpath d='M60 23.2 96.8 60 60 96.8 23.2 60Z'/%3E%3Ccircle cx='60' cy='60' r='14'/%3E%3Cpath d='M0 0 34 34M120 0 86 34M0 120 34 86M120 120 86 86M60 0v23.2M120 60H96.8M60 120V96.8M0 60h23.2'/%3E%3C/g%3E%3C/svg%3E");
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 35%, #000 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 35%, #000 100%);
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.25;
+  font-family: var(--font-display);
+  font-variation-settings: 'SOFT' 100;
+  font-weight: 560;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   margin: 1.6em 0 0.5em;
 }
 
 h1 {
-  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  font-size: clamp(2rem, 5.5vw, 3rem);
   margin-top: 0.6em;
 }
 
 .wrap {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 20px;
+}
+
+.wrap.wide {
+  max-width: 72rem;
 }
 
 .buttons {
@@ -28,17 +94,173 @@ h1 {
   gap: 0.5rem;
 }
 
-/* A day's calendar events, as rendered by scripts/preview.ts */
+/* A day's calendar events, as rendered by scripts/preview.ts: drawn like a
+   day view, a time on the left and a soft event block on the right. */
 .events {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: grid;
+  gap: 0.45rem;
 }
 
 .events li {
   display: grid;
-  grid-template-columns: 4.2rem 1fr;
+  grid-template-columns: 4.6rem 1fr;
   gap: 0.6rem;
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--border);
+  align-items: start;
+}
+
+.events time {
+  padding-top: 0.55rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.events li > div {
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  border-left: 4px solid var(--accent);
+  background: color-mix(in oklab, var(--accent-soft) 85%, var(--surface));
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.events li > div > .muted {
+  font-weight: 400;
+  margin-top: 0.15rem;
+}
+
+/* All-day notes (Ramadan, fasts) sit in the warm colour. */
+.events li:has(time:not([datetime])) > div {
+  border-left-color: var(--gold);
+  background: color-mix(in oklab, var(--gold-soft) 60%, var(--surface));
+}
+
+/* Form controls shared by the settings screen: big two-way choices (Asr,
+   title style) and toggle chips. A chip is a label around a hidden input, or a
+   button with aria-pressed for one-tap values. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.choice {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.8rem 1rem 0.8rem 2.6rem;
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.choice::before {
+  content: '';
+  position: absolute;
+  left: 1rem;
+  top: 1.05rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: var(--surface);
+}
+.choice:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+}
+.choice:has(:checked) {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent-soft) 70%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.choice:has(:checked)::before {
+  border: 5px solid var(--accent);
+}
+.choice:has(:focus-visible),
+.chip:has(:focus-visible),
+.chip:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.choice-title {
+  font-weight: 650;
+}
+.choice-sub {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* Toggle chips (reminders, extras, small radio sets). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chip {
+  font: inherit;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 550;
+  font-size: 0.95rem;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.chip:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+}
+.chip span::before {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0.55em;
+  margin-right: 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -2px);
+  opacity: 0;
+  transition:
+    width 0.15s ease,
+    margin 0.15s ease,
+    opacity 0.15s ease;
+}
+.chip:has(:checked),
+.chip[aria-pressed='true'] {
+  background: linear-gradient(160deg, var(--accent), var(--accent-strong));
+  border-color: transparent;
+  color: var(--accent-fg);
+}
+.chip:has(:checked) span::before,
+.chip[aria-pressed='true'] span::before {
+  width: 0.3em;
+  margin-right: 0.55em;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

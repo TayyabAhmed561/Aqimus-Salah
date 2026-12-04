@@ -1,24 +1,20 @@
 ---
 import '../styles/global.css';
-import { SITE } from '../site';
+import { SITE, sitePath } from '../site';
 
 interface Props {
   title: string;
   description?: string;
+  /** The landing page uses a wider column for its two-pane layout. */
+  wide?: boolean;
 }
 
-const { title, description = 'Put the five daily prayers in your calendar as meetings.' } =
-  Astro.props;
+const {
+  title,
+  description = 'Put the five daily prayers in your calendar as meetings.',
+  wide = false,
+} = Astro.props;
 const fullTitle = title === SITE.siteName ? title : `${title} · ${SITE.siteName}`;
-const nav = [
-  ['/today', 'Today'],
-  ['/names', '99 Names'],
-  ['/adhkar', 'Adhkār'],
-  ['/learn-salah', 'Learn'],
-  ['/travel', 'Travel'],
-  ['/setup/google', 'Setup'],
-  ['/about', 'About'],
-];
 ---
 
 <!doctype html>
@@ -29,63 +25,78 @@ const nav = [
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="referrer" content="no-referrer" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f7efdf" />
+    <link rel="icon" href={sitePath('/favicon.svg')} type="image/svg+xml" />
   </head>
   <body>
     <a class="visually-hidden" href="#main">Skip to content</a>
-    <header class="site-header">
-      <div class="wrap bar">
-        <a class="brand" href="/">
-          <span>{SITE.siteName}</span>
-          <span class="arabic" lang="ar">أَقِيمُوا الصَّلَاة</span>
-        </a>
-        <nav aria-label="Main">
-          {nav.map(([href, label]) => <a href={href}>{label}</a>)}
-        </nav>
-      </div>
+    <header class:list={['wrap', { wide }, 'bar']}>
+      <a class="brand" href={sitePath('/')}>
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path
+            d="M16 2.5 20.5 7h5v5l4 4-4 4v5h-5L16 29.5 11.5 25h-5v-5l-4-4 4-4V7h5z"
+          ></path>
+          <circle cx="16" cy="16" r="4.2"></circle>
+        </svg>
+        <span class="name">{SITE.siteName}</span>
+        <span class="arabic" lang="ar">أَقِيمُوا الصَّلَاة</span>
+      </a>
+      <nav aria-label="Main">
+        <a href={sitePath('/#how')}>How it works</a>
+        <a href={sitePath('/about')}>About</a>
+      </nav>
     </header>
-    <main id="main" class="wrap">
+    <main id="main" class:list={['wrap', { wide }]}>
       <slot />
     </main>
-    <footer class="wrap site-footer muted">
-      <p>
-        Free and open source. No accounts, no tracking, no ads. ·
-        <a href="/friday">Friday</a> · <a href="/slack-teams">Slack &amp; Teams</a> ·
-        <a href="/whats-new">What’s new</a> · <a href="/about">About &amp; privacy</a>
-      </p>
+    <footer class:list={['wrap', { wide }, 'site-footer']}>
+      <p>Free and open source · No accounts, no tracking, no ads</p>
+      <p><a href={sitePath('/setup/google')}>Setup help</a> · <a href={sitePath('/about')}>About &amp; privacy</a></p>
     </footer>
   </body>
 </html>
 
 <style>
-  .site-header {
-    border-bottom: 1px solid var(--border);
-  }
   .bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.25rem 1rem;
-    padding-block: 0.6rem;
+    padding-block: 1.1rem;
   }
   .brand {
     display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    font-weight: 700;
+    align-items: center;
+    gap: 0.55rem;
     color: var(--fg);
     text-decoration: none;
   }
+  .mark {
+    width: 30px;
+    height: 30px;
+  }
+  .mark path {
+    fill: var(--accent);
+  }
+  .mark circle {
+    fill: var(--gold);
+  }
+  .name {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 100;
+    font-weight: 600;
+    font-size: 1.2rem;
+  }
   .brand .arabic {
-    font-weight: 400;
-    color: var(--muted);
+    color: var(--gold-ink);
+    font-size: 1.05rem;
   }
   nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 0.9rem;
+    gap: 0.2rem 1.2rem;
     font-size: 0.95rem;
+    font-weight: 500;
   }
   nav a {
     color: var(--muted);
@@ -96,9 +107,22 @@ const nav = [
     color: var(--accent);
   }
   .site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1.5rem;
     margin-top: 4rem;
     padding-block: 1.5rem 2.5rem;
-    border-top: 1px solid var(--border);
+    border-top: 1px dashed var(--border);
     font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .site-footer p {
+    margin: 0.2rem 0;
+  }
+  @media (max-width: 30rem) {
+    .brand .arabic {
+      display: none;
+    }
   }
 </style>

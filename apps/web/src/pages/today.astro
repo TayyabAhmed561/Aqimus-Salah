@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { sitePath } from '../site';
 ---
 
 <Base title="Today’s name" description="Today’s name of Allah: the one in every prayer title today.">
@@ -9,13 +10,14 @@ import Base from '../layouts/Base.astro';
     <h1 id="today-name"></h1>
     <p class="meaning" id="today-meaning"></p>
     <p class="muted" id="today-number"></p>
-    <p><a class="button primary" id="today-link" href="/names">Sit with this name</a></p>
+    <p><a class="button primary" id="today-link" href={sitePath('/names')}>Sit with this name</a></p>
   </article>
-  <noscript><p>Turn on JavaScript to see today’s name, or browse <a href="/names">all 99 names</a>.</p></noscript>
+  <noscript><p>Turn on JavaScript to see today’s name, or browse <a href={sitePath('/names')}>all 99 names</a>.</p></noscript>
 </Base>
 
 <script>
   import { todaysName } from '../scripts/today';
+  import { sitePath } from '../site';
 
   const name = todaysName();
   const set = (id: string, text: string) => (document.getElementById(id)!.textContent = text);
@@ -24,7 +26,7 @@ import Base from '../layouts/Base.astro';
   set('today-name', name.transliteration);
   set('today-meaning', name.meaning);
   set('today-number', `Name ${name.number} of 99`);
-  document.getElementById('today-link')!.setAttribute('href', `/names/${name.slug}`);
+  document.getElementById('today-link')!.setAttribute('href', sitePath(`/names/${name.slug}`));
 </script>
 
 <style>

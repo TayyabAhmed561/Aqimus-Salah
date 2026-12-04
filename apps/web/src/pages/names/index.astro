@@ -1,6 +1,7 @@
 ---
 import { NAMES } from '@aqimus/core';
 import Base from '../../layouts/Base.astro';
+import { sitePath } from '../../site';
 ---
 
 <Base title="The 99 Names of Allah" description="All 99 names, one each day in your prayer titles.">
@@ -15,7 +16,7 @@ import Base from '../../layouts/Base.astro';
     {
       NAMES.map((n) => (
         <li id={`n-${n.number}`}>
-          <a href={`/names/${n.slug}`}>
+          <a href={sitePath(`/names/${n.slug}`)}>
             <span class="num">{n.number}</span>
             <span class="arabic" lang="ar">{n.arabic}</span>
             <span class="tr">{n.transliteration}</span>

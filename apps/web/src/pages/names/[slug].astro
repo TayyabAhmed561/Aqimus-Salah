@@ -27,6 +27,7 @@ const published = isPublished(name);
 // TODO: render reflections as Markdown once the first reviewed one exists.
 const paragraphs = published ? name.reflection.split(/\n\s*\n/).filter((p) => p.trim()) : [];
 const hasDua = published && name.dua.arabic.trim() !== '';
+import { sitePath } from '../../site';
 ---
 
 <Base
@@ -97,9 +98,9 @@ const hasDua = published && name.dua.arabic.trim() !== '';
   </article>
 
   <nav class="pager" aria-label="Names">
-    <a href={`/names/${prev.slug}`} rel="prev">← {prev.transliteration}</a>
-    <a href="/names">All 99</a>
-    <a href={`/names/${next.slug}`} rel="next">{next.transliteration} →</a>
+    <a href={sitePath(`/names/${prev.slug}`)} rel="prev">← {prev.transliteration}</a>
+    <a href={sitePath('/names')}>All 99</a>
+    <a href={sitePath(`/names/${next.slug}`)} rel="next">{next.transliteration} →</a>
   </nav>
 </Base>
 

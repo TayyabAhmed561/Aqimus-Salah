@@ -2,33 +2,32 @@
 @import '@fontsource/amiri/arabic-400.css';
 @import '@fontsource/amiri/arabic-700.css';
 
+/*
+ * Palette: parchment cream, deep mosque green and saffron. Saffron is for
+ * decoration only; text that needs the warm colour uses --gold-ink, which
+ * keeps WCAG AA contrast on the cream.
+ */
 :root {
-  --bg: #faf8f3;
-  --surface: #ffffff;
-  --fg: #1f2421;
-  --muted: #59625d;
-  --border: #e2ddd1;
-  --accent: #1d6a50;
-  --accent-fg: #ffffff;
-  --accent-soft: #e3f0ea;
-  --warn-soft: #fbf1dc;
-  --radius: 14px;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --bg: #f7efdf;
+  --surface: #fffaf1;
+  --surface-2: #fbf3e4;
+  --fg: #173528;
+  --muted: #56665b;
+  --border: #e5d8bd;
+  --accent: #1d6a4e;
+  --accent-strong: #134b37;
+  --accent-fg: #fffaf1;
+  --accent-soft: #e2eedf;
+  --gold: #e39a3b;
+  --gold-soft: #f8dcae;
+  --gold-ink: #8e5212;
+  --rose: #e98a5f;
+  --sage: #a9c9a3;
+  --warn-soft: #fbe9c8;
+  --shadow: 0 1px 2px rgb(60 40 10 / 0.06), 0 12px 32px -12px rgb(60 40 10 / 0.18);
+  --radius: 18px;
+  --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --font-arabic: 'Amiri', 'Noto Naskh Arabic', 'Geeza Pro', serif;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1311;
-    --surface: #151c19;
-    --fg: #e7ebe8;
-    --muted: #9ba7a1;
-    --border: #27312d;
-    --accent: #6fcca5;
-    --accent-fg: #0b1512;
-    --accent-soft: #17302a;
-    --warn-soft: #2e2817;
-    color-scheme: dark;
-  }
 }

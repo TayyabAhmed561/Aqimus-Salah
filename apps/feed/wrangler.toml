@@ -1,11 +1,16 @@
-name = "aqimus-salah-feed"
+# The calendar feed, on Cloudflare's free workers.dev address:
+#   https://<name>.<account subdomain>.workers.dev
+# With name "feed" and the account subdomain "aqimus-salah" that is
+# https://feed.aqimus-salah.workers.dev, which must match feedUrl in
+# config/site.ts. Once people subscribe, neither may change.
+name = "feed"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+workers_dev = true
+# No per-version preview URLs: there is only the one public address.
+preview_urls = false
 # No tracking anywhere in this project, including the dev tooling.
 send_metrics = false
-
-# Serve from a custom domain once one is chosen (see config/site.ts), e.g.:
-# routes = [{ pattern = "feed.example.org", custom_domain = true }]
 
 # No request logs: query strings contain a location (PLAN.md §9.2).
 [observability]

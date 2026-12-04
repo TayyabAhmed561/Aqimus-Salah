@@ -1,0 +1,112 @@
+---
+/**
+ * Jumuʿah: the on/off chip and, right under it, the masjid's time. Common
+ * times are one tap; "Other" opens a time field. The time fields (`j`, `js`)
+ * are what the form sends; the buttons only fill them (scripts/jumuah-times.ts).
+ * A second time for summer stays hidden behind "Different in summer?", and
+ * only appears where the clocks change.
+ */
+import { DEFAULTS } from '@aqimus/core';
+
+const presets = [
+  ['12:30', '12:30'],
+  ['13:00', '1:00'],
+  ['13:30', '1:30'],
+  ['14:00', '2:00'],
+] as const;
+---
+
+<div class="jumuah">
+  <input type="hidden" name="jo" value="0" />
+  <label class="chip">
+    <input class="visually-hidden" type="checkbox" name="jo" value="1" checked={DEFAULTS.jumuahOn} />
+    <span>Jumuʿah on Fridays</span>
+  </label>
+
+  <div class="jumuah-time">
+    <p class="small strong" id="jumuah-label">Jumuʿah time at your masjid</p>
+    <div class="chips" role="group" aria-labelledby="jumuah-label" data-time-picker>
+      <button type="button" class="chip" data-time=""><span>Dhuhr time</span></button>
+      {presets.map(([value, label]) => <button type="button" class="chip" data-time={value}><span>{label}</span></button>)}
+      <button type="button" class="chip" data-time="other"><span>Other</span></button>
+      <input type="time" name="j" aria-label="Jumuʿah time" hidden />
+    </div>
+
+    <button
+      type="button"
+      class="summer-toggle"
+      id="jumuah-summer-toggle"
+      aria-expanded="false"
+      aria-controls="jumuah-summer">Different in summer?</button
+    >
+    <div id="jumuah-summer" hidden>
+      <p class="small strong" id="jumuah-summer-label">While daylight saving is on</p>
+      <div class="chips" role="group" aria-labelledby="jumuah-summer-label" data-time-picker>
+        {presets.map(([value, label]) => <button type="button" class="chip" data-time={value}><span>{label}</span></button>)}
+        <button type="button" class="chip" data-time="other"><span>Other</span></button>
+        <input type="time" name="js" aria-label="Jumuʿah time in summer" hidden />
+      </div>
+    </div>
+    <p class="muted small">
+      Not sure yet? Leave it on Dhuhr time and add your masjid’s time later.
+    </p>
+  </div>
+</div>
+
+<style>
+  .jumuah {
+    display: grid;
+    justify-items: start;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+  .jumuah-time {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.8rem 1rem;
+    border-radius: 16px;
+    border: 1.5px dashed color-mix(in oklab, var(--accent) 35%, var(--border));
+    background: color-mix(in oklab, var(--accent-soft) 35%, var(--surface));
+  }
+  .jumuah:not(:has(input[name='jo'][value='1']:checked)) .jumuah-time {
+    display: none;
+  }
+  .jumuah-time p {
+    margin: 0;
+  }
+  .strong {
+    font-weight: 600;
+  }
+  .chips .chip {
+    min-height: 40px;
+    padding-inline: 0.85rem;
+  }
+  input[type='time'] {
+    min-height: 40px;
+  }
+  #jumuah-summer {
+    display: grid;
+    gap: 0.5rem;
+  }
+  #jumuah-summer[hidden] {
+    display: none;
+  }
+  .summer-toggle {
+    justify-self: start;
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: none;
+    border: 0;
+    padding: 0.3rem 0;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--accent) 35%, transparent);
+    text-underline-offset: 0.2em;
+  }
+  .summer-toggle[hidden] {
+    display: none;
+  }
+</style>

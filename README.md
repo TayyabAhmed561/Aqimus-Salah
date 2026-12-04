@@ -29,18 +29,23 @@ A Cloudflare Worker serving `/feed.ics`, `/download.ics` and `/preview.json`.
 ```sh
 pnpm --filter @aqimus/feed dev      # local workerd on http://127.0.0.1:8787
 pnpm --filter @aqimus/feed build    # bundle check (wrangler --dry-run)
-pnpm --filter @aqimus/feed deploy   # needs `wrangler login` and a route in wrangler.toml
+pnpm --filter @aqimus/feed deploy   # needs `wrangler login`
 ```
+
+It runs on Cloudflare's free `workers.dev` address (`feedUrl` in `config/site.ts`). That address
+and the link format are permanent once people subscribe: see PLAN.md §9.1.
 
 Try `http://127.0.0.1:8787/preview.json?lat=43.65&lng=-79.38&tz=America/Toronto&cc=CA`.
 
 ## Website (`apps/web`)
 
-A static Astro site: the settings screen, the 99 names, travel and setup guides.
+A static Astro site: the settings screen, the 99 names, travel and setup guides. It is published
+to GitHub Pages (`https://tayyabahmed561.github.io/Aqimus-Salah`) by `.github/workflows/pages.yml`
+on every push to `main`. Internal links go through `sitePath()` so they work under that path.
 
 ```sh
 pnpm --filter @aqimus/web dev       # http://localhost:4321
-pnpm --filter @aqimus/web build     # → apps/web/dist
+pnpm --filter @aqimus/web build     # → apps/web/dist, served under /Aqimus-Salah
 pnpm build:cities                   # refresh data/cities.min.json from GeoNames
 ```
 
@@ -63,7 +68,7 @@ pnpm build:icons                        # regenerate the PNG icons
 - `packages/design`: colours, base styles and the Arabic font shared by the site and extension.
 - `data/cities.min.json`: city search index (GeoNames, CC BY 4.0).
 - `content/`: names of Allah and other content (single source of truth).
-- `config/site.ts`: domain, anchor date, feed window.
+- `config/site.ts`: site and feed addresses, the event-UID domain, anchor date, feed window.
 - `scripts/`: content validation and sample generation.
 
 ## Contributing content

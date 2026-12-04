@@ -4,12 +4,14 @@ interface Props {
   id: string;
   label: string;
   placeholder?: string;
+  /** Hide the label visually when a heading already says what the box is for. */
+  hideLabel?: boolean;
 }
-const { id, label, placeholder = 'Start typing a city…' } = Astro.props;
+const { id, label, placeholder = 'Search for your city…', hideLabel = false } = Astro.props;
 ---
 
 <div class="city">
-  <label for={id}>{label}</label>
+  <label for={id} class:list={{ 'visually-hidden': hideLabel }}>{label}</label>
   <input
     id={id}
     type="search"
@@ -30,26 +32,37 @@ const { id, label, placeholder = 'Start typing a city…' } = Astro.props;
     gap: 0.3rem;
     margin-block: 0.6rem;
   }
+  label {
+    font-weight: 550;
+    font-size: 0.9rem;
+  }
   input {
     width: 100%;
-    font-size: 1.1rem;
+    min-height: 52px;
+    font-size: 1.08rem;
+    padding-left: 2.75rem;
+    border-radius: 14px;
+    border-width: 1.5px;
+    background: var(--surface)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356665b' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E")
+      0.95rem 50% / 1.15rem no-repeat;
   }
   ul {
     position: absolute;
     top: 100%;
     inset-inline: 0;
     z-index: 5;
-    margin: 0.25rem 0 0;
-    padding: 0.25rem;
+    margin: 0.35rem 0 0;
+    padding: 0.3rem;
     list-style: none;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
   }
   ul :global(li) {
-    padding: 0.55rem 0.7rem;
-    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    border-radius: 10px;
     cursor: pointer;
   }
   ul :global(li[aria-selected='true']),

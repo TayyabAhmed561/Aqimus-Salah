@@ -2,13 +2,14 @@
 import { FRIDAY } from '@aqimus/core';
 import Base from '../layouts/Base.astro';
 import ContentList from '../components/ContentList.astro';
+import { sitePath } from '../site';
 ---
 
 <Base title="Friday" description="Jumuʿah and the sunnah of Friday.">
   <h1>Friday</h1>
   <p>
     Jumuʿah is the week’s gathering. Your calendar shows it in place of Dhuhr, at your masjid’s time
-    if you add it in <a href="/">your settings</a>, and can remind you on Thursday evening.
+    if you add it in <a href={sitePath('/')}>your settings</a>, and can remind you on Thursday evening.
   </p>
   <ContentList items={FRIDAY} />
 </Base>

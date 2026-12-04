@@ -10,13 +10,14 @@ interface Props {
   guide: Guide;
 }
 const { guide } = Astro.props;
+import { sitePath } from '../../site';
 ---
 
 <Base title={`Set up ${guide.title}`} description={guide.summary}>
   <nav class="tabs" aria-label="Calendar apps">
     {
       GUIDES.map((g) => (
-        <a href={`/setup/${g.slug}`} aria-current={g.slug === guide.slug ? 'page' : undefined}>
+        <a href={sitePath(`/setup/${g.slug}`)} aria-current={g.slug === guide.slug ? 'page' : undefined}>
           {g.title.split(' (')[0]}
         </a>
       ))
@@ -28,7 +29,7 @@ const { guide } = Astro.props;
   <h2>Good to know</h2>
   <ul>{guide.notes.map((note) => <li>{note}</li>)}</ul>
   <p class="muted small">Screenshots are coming. These steps will be checked on real devices before launch.</p>
-  <p><a class="button primary" href="/">Go to settings</a></p>
+  <p><a class="button primary" href={sitePath('/')}>Go to settings</a></p>
 </Base>
 
 <style>
