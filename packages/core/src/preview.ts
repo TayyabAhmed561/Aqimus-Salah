@@ -1,7 +1,7 @@
 import { NAMES, type NameEntry } from './content.js';
 import { localDateOf, toIsoDate } from './dates.js';
 import { buildEvents, type CalEvent } from './events.js';
-import { hijriLabel, hijriParts, type HijriParts } from './hijri.js';
+import { hijriLabel, localHijri, type HijriParts } from './hijri.js';
 import { METHODS, resolveMethod } from './methods.js';
 import { nameForDate } from './names.js';
 import type { ConcreteMethodId, LocatedSettings } from './settings.js';
@@ -34,7 +34,7 @@ export function buildPreview(s: LocatedSettings, now: Date, site: SiteInfo): Pre
     site.anchorDate,
   );
   const { fajr, sunrise, dhuhr, asr, maghrib, isha } = day;
-  const hijri = hijriParts(date);
+  const hijri = localHijri(date, s);
   const method = resolveMethod(s.method, s.cc);
   return {
     date: toIsoDate(date),

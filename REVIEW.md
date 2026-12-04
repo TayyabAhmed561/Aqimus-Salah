@@ -49,6 +49,16 @@ Then the maintainer sets `"reviewStatus": "reviewed"` and `"reviewedBy": "<name>
   Aḍ-Ḍārr (The Bringer of Harm)". Many scholars say some names (such as Aḍ-Ḍārr and An-Nāfiʿ)
   should be mentioned together. Should paired names share a day, or be worded differently?
 - **Meanings.** The English meanings are draft renderings and need review.
+- **Al-Muqaddim and Al-Muʾakhkhir (71, 72).** Proposed gentler wording, replacing "The Expediter"
+  and "The Delayer": **"The One Who Brings Forward"** and **"The One Who Puts Back"**. "The
+  Delayer" can read as if Allah delays people from good, when the name is about Him placing
+  everything, earlier or later, where His wisdom puts it. Please confirm or suggest better
+  wording, and say whether the two names should be shown together on one day (see the paired-names
+  question above).
+- **Other harsh-sounding meanings in a calendar title.** These may read badly in a meeting
+  reminder and may deserve the same treatment: Al-Khāfiḍ "The Abaser" (22), Al-Mudhill "The
+  Humiliator" (25), Al-Mumīt "The Bringer of Death" (61), Al-Muntaqim "The Avenger" (81),
+  Aḍ-Ḍārr "The Bringer of Harm" (91). Not changed yet.
 - **Sunnah-fast reminders** (`packages/core/src/hijri.ts`). No reminder is created for Ramadan,
   Eid al-Fitr, 10 Dhul-Ḥijjah or the days of tashrīq (11–13 Dhul-Ḥijjah). Is this list right?
 - **The note on `/names`** about the Tirmidhī narration and the listing.

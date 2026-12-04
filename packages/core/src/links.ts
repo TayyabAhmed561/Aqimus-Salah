@@ -1,4 +1,5 @@
 import { calendarName } from './feed.js';
+import { pinChoices } from './methods.js';
 import { encode, type LocatedSettings } from './settings.js';
 import type { SiteInfo } from './site.js';
 
@@ -15,11 +16,14 @@ export interface CalendarLinks {
 }
 
 /**
+ * Every link carries pinned settings (`pinChoices()`): once subscribed, a
+ * calendar's times depend only on its link.
  * Outlook keeps one reminder per event, so its feed carries only the first
  * (largest) of the user's reminders. The settings screen says so.
  * TODO(VERIFY): each URL format against the live apps (deferred manual testing).
  */
-export function calendarLinks(s: LocatedSettings, site: SiteInfo): CalendarLinks {
+export function calendarLinks(settings: LocatedSettings, site: SiteInfo): CalendarLinks {
+  const s = pinChoices(settings);
   const feedFor = (settings: LocatedSettings) => `${site.feedUrl}/feed.ics?${encode(settings)}`;
   const feed = feedFor(s);
   const webcal = feed.replace(/^https?:/, 'webcal:');

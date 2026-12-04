@@ -12,7 +12,10 @@ export const METHOD_IDS = [
   'qatar',
   'kuwait',
   'singapore',
+  'jakim',
   'turkey',
+  'france15',
+  'uoif',
   'tehran',
   'moonsighting',
   'jafari',
@@ -57,6 +60,11 @@ export interface Settings {
   jumuahSummer: ClockTime | null;
   jumuahOn: boolean;
   extras: Extras;
+  /**
+   * Days to shift the Umm al-Qura Hijri date by, for local moon sighting:
+   * −1 when months start a day later locally, +1 when a day earlier.
+   */
+  hijriAdj: -1 | 0 | 1;
   /** Minutes before the event; 0 = at start. Sorted descending, unique. */
   reminders: number[];
   len: 10 | 15 | 20;
@@ -77,6 +85,11 @@ export function isLocated(s: Settings): s is LocatedSettings {
   return s.lat !== null && s.lng !== null && s.tz !== null;
 }
 
+/**
+ * The defaults for settings version 1 (`v=1`). A link leaves out a value equal
+ * to its default, so once links are public these values are frozen: changing
+ * one means a new version with its own defaults, decoded by `v`.
+ */
 export const DEFAULTS: Readonly<Settings> = {
   v: 1,
   lat: null,
@@ -100,6 +113,7 @@ export const DEFAULTS: Readonly<Settings> = {
     fasts: false,
     fridayPrep: false,
   },
+  hijriAdj: 0,
   reminders: [30, 10],
   len: 15,
   vis: 'pri',
@@ -247,6 +261,11 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
         .map((k) => EXTRA_LETTERS[k])
         .join(''),
   },
+  hijriAdj: {
+    key: 'hj',
+    parse: (raw) => (/^-?[01]$/.test(raw) ? ((Number(raw) || 0) as -1 | 0 | 1) : undefined),
+    format: String,
+  },
   reminders: {
     key: 'rem',
     // "" means no reminders; a list with nothing valid in it falls back to the default.
@@ -278,6 +297,20 @@ const CODECS: { [K in keyof Settings]: Codec<Settings[K]> } = {
 
 const FIELDS = Object.keys(CODECS) as (keyof Settings)[];
 
+/**
+ * Written into every link even at their default: the version, and every choice
+ * that moves prayer times. A subscriber's times then never change because a
+ * default did. (`method` and `hlr` are written resolved: see `pinChoices()`.)
+ */
+const ALWAYS_WRITTEN: ReadonlySet<keyof Settings> = new Set([
+  'v',
+  'method',
+  'asr',
+  'isha',
+  'hlr',
+  'adj',
+]);
+
 function decodeField<K extends keyof Settings>(s: Settings, field: K, p: URLSearchParams): void {
   const raw = p.get(CODECS[field].key);
   if (raw === null) return;
@@ -288,7 +321,8 @@ function decodeField<K extends keyof Settings>(s: Settings, field: K, p: URLSear
 function encodeField<K extends keyof Settings>(s: Settings, field: K): string | null {
   const { key, format } = CODECS[field];
   const value = format(s[field]);
-  return value === format(DEFAULTS[field]) ? null : `${key}=${encodeValue(value)}`;
+  const omit = !ALWAYS_WRITTEN.has(field) && value === format(DEFAULTS[field]);
+  return omit ? null : `${key}=${encodeValue(value)}`;
 }
 
 /**
@@ -303,8 +337,9 @@ export function decode(input: URLSearchParams | string): Settings {
 }
 
 /**
- * Encode settings as a query string (no leading "?"), leaving out values equal
- * to their default. The order is fixed, so the result doubles as a cache key.
+ * Encode settings as a query string (no leading "?"). The version and the
+ * time-affecting choices are always written; anything else is left out when
+ * it equals its default. The order is fixed, so the result doubles as a cache key.
  */
 export function encode(s: Settings): string {
   return FIELDS.map((field) => encodeField(s, field))

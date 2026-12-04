@@ -81,9 +81,9 @@ const ROUTES: Record<string, Route> = {
  * triple is the cache key: equivalent links share an entry, and tomorrow's
  * window gets a fresh one.
  */
-function cacheKey(path: string, settings: Settings, now: Date): Request {
+function cacheKey(url: URL, settings: Settings, now: Date): Request {
   const date = toIsoDate(feedDate(settings, now));
-  return new Request(`https://cache.${SITE.domain}${path}?${encode(settings)}&d=${date}`);
+  return new Request(`${url.origin}${url.pathname}?${encode(settings)}&d=${date}`);
 }
 
 export async function handle(request: Request, deps: Deps): Promise<Response> {
@@ -97,7 +97,7 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
   if (!route) return new Response('Not found', { status: 404 });
 
   const settings = decode(url.searchParams);
-  const key = cacheKey(url.pathname, settings, deps.now);
+  const key = cacheKey(url, settings, deps.now);
   let response = await deps.cache.match(key);
   if (!response) {
     response = route(settings, deps.now);

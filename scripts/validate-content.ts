@@ -87,13 +87,18 @@ if (names) {
 }
 
 // ── method-defaults.json ───────────────────────────────────────────────────
-const md = load<{ fallback: string; byCountry: Record<string, string> }>('method-defaults.json');
+const md = load<{ fallback: string; byCountry: Record<string, string>; hanafiAsr: string[] }>(
+  'method-defaults.json',
+);
 if (md) {
   const valid = (m: string) => m !== 'auto' && (METHOD_IDS as readonly string[]).includes(m);
   if (!valid(md.fallback)) errors.push(`method-defaults.json: invalid fallback "${md.fallback}"`);
   for (const [cc, m] of Object.entries(md.byCountry ?? {})) {
     if (!/^[A-Z]{2}$/.test(cc)) errors.push(`method-defaults.json: bad country code "${cc}"`);
     if (!valid(m)) errors.push(`method-defaults.json: ${cc} has invalid method "${m}"`);
+  }
+  for (const cc of md.hanafiAsr ?? []) {
+    if (!/^[A-Z]{2}$/.test(cc)) errors.push(`method-defaults.json: bad hanafiAsr country "${cc}"`);
   }
 }
 

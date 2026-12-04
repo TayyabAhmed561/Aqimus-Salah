@@ -24,6 +24,20 @@ export const JUMUAH_NOTE_DHUHR =
   'Shown at Dhuhr time. Check your masjid’s Jumuʿah time and add it in your settings.';
 export const ISHRAQ_NOTE = 'The Ḍuḥā window runs until shortly before Dhuhr.';
 
+const HIJRI_SHIFT: Record<LocatedSettings['hijriAdj'], string> = {
+  [-1]: ', one day behind as you chose',
+  0: '',
+  1: ', one day ahead as you chose',
+};
+
+/** Where the Hijri dates come from, and how to match local moon sighting. */
+export function hijriNote(adjust: LocatedSettings['hijriAdj']): string {
+  return (
+    `Hijri dates follow the Umm al-Qura calendar${HIJRI_SHIFT[adjust]}. ` +
+    'If your local moon sighting differs, change it in your settings.'
+  );
+}
+
 export function nameLabel(name: NameEntry, style: TitleStyle): string {
   switch (style) {
     case 'meaning':
@@ -52,8 +66,11 @@ export function editUrl(site: SiteInfo, s: LocatedSettings): string {
   return `${site.siteUrl}/?${encode(s)}`;
 }
 
-/** Lines shared by every description: where the times are for, and how to change them. */
-function footer(site: SiteInfo, s: LocatedSettings): string {
+/**
+ * Lines shared by every description: where the times are for, and how to
+ * change them. The same for every event in a feed, so it is built once.
+ */
+export function descriptionFooter(site: SiteInfo, s: LocatedSettings): string {
   return [
     `Times for ${locationLabel(s)} · Travelling? → ${site.siteUrl}/travel`,
     `Edit my calendar settings → ${editUrl(site, s)}`,
@@ -68,7 +85,7 @@ function footer(site: SiteInfo, s: LocatedSettings): string {
 export function meetingDescription(
   name: NameEntry,
   site: SiteInfo,
-  s: LocatedSettings,
+  footer: string,
   note?: string,
 ): string {
   const reviewed = name.reviewStatus === 'reviewed';
@@ -83,12 +100,12 @@ export function meetingDescription(
     full && name.ayah && translation && `"${translation}" (${name.ayah.surah} ${name.ayah.ref})`,
     full && before && `Before you stand: ${before}`,
     reviewed && `After salām: stay seated for two minutes →\n${namePageUrl(site, name)}`,
-    `Adhkār after salah → ${site.siteUrl}/adhkar\n${footer(site, s)}`,
+    `Adhkār after salah → ${site.siteUrl}/adhkar\n${footer}`,
   ];
   return blocks.filter(Boolean).join('\n\n');
 }
 
 /** Description for non-meeting markers (Shurūq, Suhoor, fasts, Friday prep). */
-export function markerDescription(lead: string[], site: SiteInfo, s: LocatedSettings): string {
-  return `${lead.join('\n')}\n\n${footer(site, s)}`;
+export function markerDescription(lead: string[], footer: string): string {
+  return `${lead.join('\n')}\n\n${footer}`;
 }

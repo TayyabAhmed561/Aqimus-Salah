@@ -1,4 +1,5 @@
-import type { LocalDate } from './dates.js';
+import { addDays, type LocalDate } from './dates.js';
+import type { Settings } from './settings.js';
 
 export interface HijriParts {
   year: number;
@@ -22,6 +23,11 @@ export function hijriParts(d: LocalDate): HijriParts {
   const num = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((p) => p.type === type)?.value);
   return { year: num('year'), month: num('month'), day: num('day') };
+}
+
+/** The Hijri date as the user keeps it: Umm al-Qura, shifted by their moon-sighting adjustment. */
+export function localHijri(d: LocalDate, s: Pick<Settings, 'hijriAdj'>): HijriParts {
+  return hijriParts(addDays(d, s.hijriAdj));
 }
 
 export const HIJRI_MONTHS = [

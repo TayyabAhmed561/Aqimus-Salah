@@ -1,10 +1,13 @@
 import { daysBetween, parseIsoDate, type LocalDate } from './dates.js';
 import type { NameEntry } from './content.js';
 
-/** 0-based index into the names for a local date. Day 0 = anchor date. */
+/**
+ * 0-based index into the names for a local date. Day 0 = anchor date (launch).
+ * Every date before launch is Name 1, so the preview and the feed both open
+ * with Ar-Raḥmān rather than a name counted backwards from launch.
+ */
 export function nameIndexForDate(date: LocalDate, anchorIso: string, count = 99): number {
-  const days = daysBetween(parseIsoDate(anchorIso), date);
-  return ((days % count) + count) % count;
+  return Math.max(0, daysBetween(parseIsoDate(anchorIso), date)) % count;
 }
 
 /** The name for a local date. All prayers on the same local date share it. */

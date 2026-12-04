@@ -49,7 +49,7 @@ describe('buildFeed', () => {
       const r = buildFeed({ settings: decode(params), now: NOW, kind: 'feed', site: SITE });
       expect(r.events.map((e) => e.type)).toEqual(['incomplete']);
       expect(r.events[0]!.description).toBe(
-        'Your link is incomplete. Set it up again at https://example.org',
+        `Your link is incomplete. Set it up again at ${SITE.siteUrl}`,
       );
       const parsed = Object.values(ical.sync.parseICS(r.ics)).filter((x) => x?.type === 'VEVENT');
       expect(parsed).toHaveLength(1);

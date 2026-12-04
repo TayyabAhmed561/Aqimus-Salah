@@ -1,5 +1,12 @@
-import { type CalculationParameters, Coordinates, PrayerTimes, SunnahTimes } from 'adhan';
-import { addDays, addMinutes, daysBetween, localDateOf, type LocalDate } from './dates.js';
+import { Coordinates, PrayerTimes } from 'adhan';
+import {
+  addDays,
+  addMinutes,
+  daysBetween,
+  localDateOf,
+  toIsoDate,
+  type LocalDate,
+} from './dates.js';
 import { buildParams } from './methods.js';
 import type { LocatedSettings } from './settings.js';
 
@@ -27,43 +34,58 @@ function adhanDate(d: LocalDate): Date {
   return new Date(d.year, d.month - 1, d.day, 12);
 }
 
-/**
- * adhan computes the solar day for the given date at the location's longitude,
- * which near the date line can be the neighbouring *local* date (Apia, UTC+13).
- * Return the adhan date whose Dhuhr lands on the requested local date.
- */
-function solarDayFor(
-  date: LocalDate,
-  coords: Coordinates,
-  params: CalculationParameters,
-  tz: string,
-): LocalDate {
-  const probe = new PrayerTimes(coords, adhanDate(date), params);
-  return addDays(date, -daysBetween(date, localDateOf(probe.dhuhr, tz)));
+/** adhan's `roundedMinute()` (nearest minute, half up), which it does not export. */
+function roundToMinute(d: Date): Date {
+  const seconds = d.getUTCSeconds();
+  return new Date(d.getTime() + (seconds >= 30 ? 60 - seconds : -seconds) * 1000);
 }
 
 const isValid = (d: Date) => !Number.isNaN(d.getTime());
 
 /**
- * Prayer times for one local calendar date at the location. Returns null only
- * if adhan cannot produce valid times, so one bad day never breaks a feed.
+ * Prayer times for a run of local dates at one location. Each solar day is
+ * computed once and reused: today's times are tomorrow's "previous night", and
+ * the date-line probe is usually the answer itself. A feed asks for ~180 days,
+ * so this is the difference between ~1 and ~5 adhan computations per day.
  */
-export function computeDay(date: LocalDate, s: LocatedSettings): PrayerDay | null {
+export function createDayCalculator(s: LocatedSettings): (date: LocalDate) => PrayerDay | null {
   const coords = new Coordinates(s.lat, s.lng);
   const params = buildParams(s);
-  const solarDay = solarDayFor(date, coords, params, s.tz);
-  const pt = new PrayerTimes(coords, adhanDate(solarDay), params);
-  const previousNight = new PrayerTimes(coords, adhanDate(addDays(solarDay, -1)), params);
-
-  const day: PrayerDay = {
-    fajr: pt.fajr,
-    sunrise: pt.sunrise,
-    dhuhr: pt.dhuhr,
-    asr: pt.asr,
-    maghrib: pt.maghrib,
-    isha: pt.isha,
-    ishraq: addMinutes(pt.sunrise, ISHRAQ_AFTER_SUNRISE_MIN),
-    tahajjud: new SunnahTimes(previousNight).lastThirdOfTheNight,
+  const solar = new Map<string, PrayerTimes>();
+  const solarTimes = (d: LocalDate) => {
+    const key = toIsoDate(d);
+    let pt = solar.get(key);
+    if (!pt) solar.set(key, (pt = new PrayerTimes(coords, adhanDate(d), params)));
+    return pt;
   };
-  return Object.values(day).every(isValid) ? day : null;
+
+  return (date) => {
+    // adhan computes the solar day at the location's longitude, which near the
+    // date line can be the neighbouring *local* date (Apia, UTC+13). Use the
+    // solar day whose Dhuhr lands on the requested local date.
+    const probe = solarTimes(date);
+    const solarDay = addDays(date, -daysBetween(date, localDateOf(probe.dhuhr, s.tz)));
+    const pt = solarTimes(solarDay);
+    const previousNight = solarTimes(addDays(solarDay, -1));
+
+    // adhan's SunnahTimes.lastThirdOfTheNight, without recomputing today's times.
+    const night = pt.fajr.getTime() - previousNight.maghrib.getTime();
+    const day: PrayerDay = {
+      fajr: pt.fajr,
+      sunrise: pt.sunrise,
+      dhuhr: pt.dhuhr,
+      asr: pt.asr,
+      maghrib: pt.maghrib,
+      isha: pt.isha,
+      ishraq: addMinutes(pt.sunrise, ISHRAQ_AFTER_SUNRISE_MIN),
+      tahajjud: roundToMinute(new Date(previousNight.maghrib.getTime() + (night * 2) / 3)),
+    };
+    // Returns null only if adhan cannot produce valid times, so one bad day never breaks a feed.
+    return Object.values(day).every(isValid) ? day : null;
+  };
+}
+
+/** Prayer times for one local calendar date at the location. */
+export function computeDay(date: LocalDate, s: LocatedSettings): PrayerDay | null {
+  return createDayCalculator(s)(date);
 }

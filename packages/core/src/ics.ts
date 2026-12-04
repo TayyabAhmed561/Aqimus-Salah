@@ -12,7 +12,13 @@ export interface CalendarMeta {
 
 const CRLF = '\r\n';
 const MAX_OCTETS = 75;
-const encoder = new TextEncoder();
+// eslint-disable-next-line no-control-regex
+const ASCII = /^[\u0000-\u007f]*$/;
+
+/** UTF-8 length of one code point. Arithmetic, not TextEncoder: this runs per character of a ~1 MB feed. */
+function utf8Bytes(codePoint: number): number {
+  return codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4;
+}
 
 /** Escape a TEXT value (RFC 5545 §3.3.11). */
 export function escapeText(value: string): string {
@@ -29,24 +35,26 @@ export function escapeText(value: string): string {
  * counts toward their 75 octets.
  */
 export function foldLine(line: string): string {
-  if (encoder.encode(line).length <= MAX_OCTETS) return line;
+  // Each UTF-16 unit is at most 3 UTF-8 bytes (a surrogate pair is 4 bytes for 2 units).
+  if (line.length * 3 <= MAX_OCTETS) return line;
+  if (line.length <= MAX_OCTETS && ASCII.test(line)) return line;
   const out: string[] = [];
-  let current = '';
-  let currentBytes = 0;
-  let limit = MAX_OCTETS;
+  let start = 0;
+  let bytes = 0;
+  let i = 0;
   for (const ch of line) {
-    const size = encoder.encode(ch).length;
-    if (currentBytes + size > limit) {
-      out.push(current);
-      current = ' ';
-      currentBytes = 1;
-      limit = MAX_OCTETS;
+    const size = utf8Bytes(ch.codePointAt(0)!);
+    if (bytes + size > MAX_OCTETS) {
+      out.push(line.slice(start, i));
+      start = i;
+      bytes = 1; // the leading space of the continuation line
     }
-    current += ch;
-    currentBytes += size;
+    bytes += size;
+    i += ch.length;
   }
-  out.push(current);
-  return out.join(CRLF);
+  if (out.length === 0) return line;
+  out.push(line.slice(start));
+  return out.join(`${CRLF} `);
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
@@ -109,5 +117,12 @@ export function serialize(events: CalEvent[], meta: CalendarMeta): string {
   ];
   for (const e of events) lines.push(...eventLines(e, stamp));
   lines.push('END:VCALENDAR');
-  return lines.map(foldLine).join(CRLF) + CRLF;
+  // A day's events share most of their description, so fold each distinct line once.
+  const folded = new Map<string, string>();
+  const fold = (line: string) => {
+    let out = folded.get(line);
+    if (out === undefined) folded.set(line, (out = foldLine(line)));
+    return out;
+  };
+  return lines.map(fold).join(CRLF) + CRLF;
 }

@@ -88,13 +88,30 @@ describe('decode', () => {
   });
 });
 
+describe('hijri adjustment', () => {
+  it('accepts −1, 0 and +1 days, and nothing else', () => {
+    expect(decode('hj=-1').hijriAdj).toBe(-1);
+    expect(decode('hj=1').hijriAdj).toBe(1);
+    expect(decode('hj=-0').hijriAdj).toBe(0);
+    for (const bad of ['2', '-2', 'x', '']) expect(decode(`hj=${bad}`).hijriAdj).toBe(0);
+    expect(encode(decode(`${BASE}&hj=0`))).not.toContain('hj=');
+    expect(encode(decode(`${BASE}&hj=-1`))).toContain('hj=-1');
+  });
+});
+
 describe('encode', () => {
-  it('leaves out defaults', () => {
+  it('always writes the version and the time-affecting choices, and leaves out other defaults', () => {
     const s = defaultSettings();
     s.lat = 43.65;
     s.lng = -79.38;
     s.tz = 'America/Toronto';
-    expect(encode(s)).toBe('lat=43.65&lng=-79.38&tz=America/Toronto');
+    expect(encode(s)).toBe(
+      'v=1&lat=43.65&lng=-79.38&tz=America/Toronto&m=auto&asr=std&isha=std&hlr=auto&adj=0,0,0,0,0,0',
+    );
+  });
+
+  it('reads a link without a version as version 1', () => {
+    expect(decode(BASE).v).toBe(1);
   });
 
   it('keeps links short and readable but safely escaped', () => {
@@ -109,7 +126,7 @@ describe('encode', () => {
   it('round-trips non-default settings', () => {
     const q =
       'lat=51.51&lng=-0.13&tz=Europe/London&loc=London&cc=GB&m=moonsighting&asr=han&isha=late&hlr=sev' +
-      '&adj=1,0,2,0,3,-1&j=13:15&js=13:45&jo=0&x=sitrfk&rem=30,0&len=20&vis=pub&busy=0&ts=arabic';
+      '&adj=1,0,2,0,3,-1&j=13:15&js=13:45&jo=0&x=sitrfk&hj=-1&rem=30,0&len=20&vis=pub&busy=0&ts=arabic';
     const first = decode(q);
     const again = decode(encode(first));
     expect(again).toEqual(first);

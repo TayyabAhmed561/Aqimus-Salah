@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { calendarLinks, calendarName, decode } from '../src/index.js';
+import { calendarLinks, calendarName, decode, unpinChoices } from '../src/index.js';
 import { SITE, city, settingsFor } from './fixtures.js';
 
 describe('calendarLinks', () => {
   const s = settingsFor(city('toronto'), 'asr=han');
   const links = calendarLinks(s, SITE);
-  const query = 'lat=43.65&lng=-79.38&tz=America/Toronto&loc=Toronto,+ON&cc=CA&asr=han';
+  // The format subscribers' links are frozen in: change it only with a new `v`.
+  const query =
+    'v=1&lat=43.65&lng=-79.38&tz=America/Toronto&loc=Toronto,+ON&cc=CA' +
+    '&m=isna&asr=han&isha=std&hlr=mid&adj=0,0,0,0,0,0';
 
-  it('builds the feed, webcal and download URLs from the encoded settings', () => {
-    expect(links.feed).toBe(`https://feed.example.org/feed.ics?${query}`);
-    expect(links.webcal).toBe(`webcal://feed.example.org/feed.ics?${query}`);
-    expect(links.download).toBe(`https://feed.example.org/download.ics?${query}`);
+  it('builds the feed, webcal and download URLs from the pinned settings', () => {
+    expect(links.feed).toBe(`${SITE.feedUrl}/feed.ics?${query}`);
+    expect(links.webcal).toBe(`${SITE.feedUrl.replace('https:', 'webcal:')}/feed.ics?${query}`);
+    expect(links.download).toBe(`${SITE.feedUrl}/download.ics?${query}`);
   });
 
   it('Google subscribes to the webcal URL through cid', () => {
@@ -38,5 +41,22 @@ describe('calendarLinks', () => {
       'Salah · Meeting with your Rabb (Toronto, ON · Travel)',
     );
     expect(calendarLinks({ ...s, travel: true }, SITE).feed).toContain('&tr=1');
+  });
+
+  it('pins automatic choices, so a later change of default cannot move a calendar', () => {
+    const oslo = decode(new URL(calendarLinks(settingsFor(city('oslo')), SITE).feed).search);
+    expect(oslo.method).toBe('mwl');
+    expect(oslo.hlr).toBe('sev');
+    const own = settingsFor(city('toronto'), 'm=karachi&hlr=ang');
+    const pinned = decode(new URL(calendarLinks(own, SITE).feed).search);
+    expect([pinned.method, pinned.hlr]).toEqual(['karachi', 'ang']);
+  });
+
+  it('unpinning for the settings screen restores "automatic" only where it matches', () => {
+    const fromLink = (q: string) =>
+      unpinChoices(decode(`lat=59.91&lng=10.75&tz=Europe/Oslo&cc=NO&${q}`));
+    expect(fromLink('m=mwl&hlr=sev')).toMatchObject({ method: 'auto', hlr: 'auto' });
+    // An old default or the user's own choice stays as it is.
+    expect(fromLink('m=isna&hlr=mid')).toMatchObject({ method: 'isna', hlr: 'mid' });
   });
 });

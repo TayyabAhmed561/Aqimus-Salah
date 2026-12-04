@@ -16,9 +16,12 @@
     "AF": "karachi",
     "TR": "turkey",
     "SG": "singapore",
-    "MY": "singapore",
+    "MY": "jakim",
     "BN": "singapore",
     "ID": "singapore",
-    "IR": "tehran"
-  }
+    "IR": "tehran",
+    "FR": "france15",
+    "DE": "turkey"
+  },
+  "hanafiAsr": ["PK", "IN", "BD", "AF"]
 }

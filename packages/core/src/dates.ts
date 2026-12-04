@@ -71,6 +71,12 @@ export function isInDst(instant: Date, tz: string): boolean {
   return DateTime.fromJSDate(instant, { zone: tz }).isInDST;
 }
 
+/** True if the zone changes its clocks in the year of `now` (in DST in January or July). */
+export function observesDst(tz: string, now: Date): boolean {
+  const { year } = DateTime.fromJSDate(now, { zone: tz });
+  return [1, 7].some((month) => DateTime.fromObject({ year, month }, { zone: tz }).isInDST);
+}
+
 export function dateEquals(a: LocalDate, b: LocalDate): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }

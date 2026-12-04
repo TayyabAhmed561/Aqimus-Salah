@@ -4,6 +4,7 @@ import {
   NAMES,
   buildEvents,
   computeDay,
+  descriptionFooter,
   meetingDescription,
   nextObligatory,
   parseIsoDate,
@@ -98,6 +99,15 @@ describe('Ramadan', () => {
     );
   });
 
+  it('follows the Hijri adjustment for local moon sighting', () => {
+    // Umm al-Qura: 1 Ramadan 1448 = 2027-02-08.
+    const firstSuhoor = (extra: string) =>
+      build('toronto', extra, '2027-02-06', 5).find((e) => e.type === 'suhoor')!.date;
+    expect(firstSuhoor('')).toEqual(d('2027-02-08'));
+    expect(firstSuhoor('hj=-1')).toEqual(d('2027-02-09'));
+    expect(firstSuhoor('hj=1')).toEqual(d('2027-02-07'));
+  });
+
   it('no Ramadan changes outside Ramadan or when turned off', () => {
     expect(types(build('toronto', '', '2027-03-10'))).not.toContain('suhoor');
     const off = build('toronto', 'x=', '2027-02-10');
@@ -174,21 +184,21 @@ describe('descriptions', () => {
   const s = settingsFor(city('toronto'));
 
   it('draft names show only name, meaning and number', () => {
-    const text = meetingDescription(NAMES[0]!, SITE, s);
+    const text = meetingDescription(NAMES[0]!, SITE, descriptionFooter(SITE, s));
     expect(text).toContain('الرَّحْمَٰن · Name 1 of 99');
     expect(text).toContain('Ar-Raḥmān: The Most Merciful');
     expect(text).not.toContain('Before you stand');
     expect(text).not.toContain('After salām');
     expect(text).not.toContain('/names/');
-    expect(text).toContain('Edit my calendar settings → https://example.org/?lat=43.65');
+    expect(text).toContain(`Edit my calendar settings → ${SITE.siteUrl}/?v=1&lat=43.65`);
   });
 
   it('reviewed names add the ayah, "before you stand" and the reflection link', () => {
-    const text = meetingDescription(reviewed, SITE, s);
+    const text = meetingDescription(reviewed, SITE, descriptionFooter(SITE, s));
     expect(text).toContain('"Test translation" (Al-Aʿrāf 7:156)');
     expect(text).toContain('Before you stand: Bring the thing');
     expect(text).toContain(
-      'After salām: stay seated for two minutes →\nhttps://example.org/names/ar-rahman',
+      `After salām: stay seated for two minutes →\n${SITE.siteUrl}/names/ar-rahman`,
     );
   });
 
@@ -196,13 +206,17 @@ describe('descriptions', () => {
     const text = meetingDescription(
       { ...reviewed, ayah: { ...reviewed.ayah!, translation: '' } },
       SITE,
-      s,
+      descriptionFooter(SITE, s),
     );
     expect(text).not.toContain('7:156');
   });
 
   it('compact mode drops the ayah and "before you stand"', () => {
-    const text = meetingDescription(reviewed, { ...SITE, descriptionMode: 'compact' }, s);
+    const text = meetingDescription(
+      reviewed,
+      { ...SITE, descriptionMode: 'compact' },
+      descriptionFooter(SITE, s),
+    );
     expect(text).not.toContain('Before you stand');
     expect(text).toContain('/names/ar-rahman');
   });
@@ -218,9 +232,10 @@ describe('descriptions', () => {
   });
   const jumuahNote = 'Jumuʿah time is the one you entered. Check with your masjid.';
 
-  // §7.3 targets "~900". The worst realistic case (longest name, Friday note, content at its
-  // budget) lands just over 900, so allow a small margin rather than shrink the ayah budget.
-  it('stays near 900 characters for the longest name with realistic settings', () => {
+  // §7.3 targets "~900". With the real GitHub Pages address and the pinned edit link, the worst
+  // realistic case (longest name, Friday note, content at its budget) is ~1,040: accepted, since
+  // it only grows the feed a little, rather than dropping a link (see PLAN.md §7.3).
+  it('stays near 1,000 characters for the longest name with realistic settings', () => {
     const typical = settingsFor(
       {
         key: 'x',
@@ -236,11 +251,13 @@ describe('descriptions', () => {
     const text = meetingDescription(
       heavyName(CONTENT_LIMITS.ayahTranslation, CONTENT_LIMITS.beforeYouStand),
       SITE,
-      typical,
+      descriptionFooter(SITE, typical),
       jumuahNote,
     );
-    expect(text.length).toBeLessThan(950);
-    expect(meetingDescription(heavyName(160, 140), SITE, typical).length).toBeLessThan(900);
+    expect(text.length).toBeLessThan(1100);
+    expect(
+      meetingDescription(heavyName(160, 140), SITE, descriptionFooter(SITE, typical)).length,
+    ).toBeLessThan(1050);
   });
 
   it('stays bounded even with every setting changed and a 60-char label', () => {
@@ -255,8 +272,13 @@ describe('descriptions', () => {
       },
       'm=moonsighting&asr=han&isha=late&hlr=sev&adj=-10,-10,-10,-10,-10,-10&j=13:15&js=13:45&x=sitrfk&rem=60,30,10,0&len=20&vis=pub&busy=0&ts=arabic',
     );
-    const text = meetingDescription(heavyName(160, 140), SITE, big, jumuahNote);
-    expect(text.length).toBeLessThan(1200);
+    const text = meetingDescription(
+      heavyName(160, 140),
+      SITE,
+      descriptionFooter(SITE, big),
+      jumuahNote,
+    );
+    expect(text.length).toBeLessThan(1300);
   });
 });
 
@@ -267,13 +289,20 @@ describe('UIDs', () => {
     expect(new Set(a.map((e) => e.uid)).size).toBe(a.length);
     expect(a.map((e) => e.uid)).toEqual(b.map((e) => e.uid));
     expect(a.find((e) => e.type === 'fajr')!.uid).toMatch(
-      /^2027-01-01-fajr-[0-9a-z]{7}@example\.org$/,
+      new RegExp(`^2027-01-01-fajr-[0-9a-z]{7}@${SITE.uidDomain.replaceAll('.', '\\.')}$`),
     );
     const london = build('london', '', '2027-01-01')[0]!.uid;
     const hanafi = build('toronto', 'asr=han', '2027-01-01')[0]!.uid;
     const fajr = a.find((e) => e.type === 'fajr')!.uid;
     expect(london).not.toBe(fajr);
     expect(hanafi).not.toBe(fajr);
+  });
+
+  it('are frozen: subscribers would get duplicates if this format ever changed', () => {
+    const uid = (extra: string) => build('toronto', extra, '2027-01-01')[0]!.uid;
+    expect(uid('')).toBe(`2027-01-01-fajr-17e5v5b@${SITE.uidDomain}`);
+    // A pinned link (m=isna, hlr=mid) is the same calendar as the automatic one.
+    expect(uid('m=isna&hlr=mid&isha=std&adj=0,0,0,0,0,0&v=1')).toBe(uid(''));
   });
 
   it('do not change when unrelated settings change (reminders, title style)', () => {

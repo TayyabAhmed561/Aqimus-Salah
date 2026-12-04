@@ -11,10 +11,10 @@ import {
 import { fnv1a } from './hash.js';
 import {
   hijriLabel,
-  hijriParts,
   isNoFastReminderDay,
   isRamadan,
   isWhiteDay,
+  localHijri,
   type HijriParts,
 } from './hijri.js';
 import { resolveMethod } from './methods.js';
@@ -24,18 +24,20 @@ import type { SiteInfo } from './site.js';
 import {
   FRIDAY_PREP_TITLE,
   ISHRAQ_NOTE,
+  hijriNote,
   JUMUAH_NOTE_DHUHR,
   JUMUAH_NOTE_ENTERED,
   LABELS,
   SHUROOQ_TITLE,
   SUHOOR_TITLE,
   TAHAJJUD_SUFFIX,
+  descriptionFooter,
   markerDescription,
   meetingDescription,
   meetingTitle,
   namePageUrl,
 } from './text.js';
-import { computeDay, type PrayerDay } from './times.js';
+import { createDayCalculator, type PrayerDay } from './times.js';
 
 export type EventType =
   | 'tahajjud'
@@ -90,6 +92,8 @@ interface Day {
   s: LocatedSettings;
   site: SiteInfo;
   hash: string;
+  /** The description footer: the same for every event in the feed. */
+  footer: string;
 }
 
 /** A rule produces at most one event for a day. The day is the ordered list of rules. */
@@ -107,7 +111,7 @@ function event(
   fields: Pick<CalEvent, 'time' | 'summary' | 'description' | 'busy' | 'alarms' | 'url'>,
 ): CalEvent {
   return {
-    uid: `${toIsoDate(d.date)}-${type}-${d.hash}@${d.site.domain}`,
+    uid: `${toIsoDate(d.date)}-${type}-${d.hash}@${d.site.uidDomain}`,
     type,
     date: d.date,
     visibility: d.s.vis === 'pub' ? 'PUBLIC' : 'PRIVATE',
@@ -128,7 +132,7 @@ function meeting(d: Day, type: EventType, label: string, start: Date, o: Meeting
   return event(d, type, {
     time: timed(start, o.minutes ?? d.s.len),
     summary: meetingTitle(label, d.name, d.s.titleStyle) + (o.suffix ?? ''),
-    description: meetingDescription(d.name, d.site, d.s, o.note),
+    description: meetingDescription(d.name, d.site, d.footer, o.note),
     url: namePageUrl(d.site, d.name),
     busy: o.busy ?? d.s.busy,
     alarms: o.alarms ?? d.s.reminders,
@@ -147,7 +151,7 @@ function marker(
   return event(d, type, {
     time: timed(start, MARKER_MINUTES),
     summary,
-    description: markerDescription(lead, d.site, d.s),
+    description: markerDescription(lead, d.footer),
     busy: false,
     alarms,
   });
@@ -226,8 +230,8 @@ const fridayPrep: DayRule = (d) => {
 };
 
 /** Why tomorrow is a sunnah fast day, or null if it isn't (or must not be). */
-function fastReason(tomorrow: LocalDate): string | null {
-  const h = hijriParts(tomorrow);
+function fastReason(tomorrow: LocalDate, s: LocatedSettings): string | null {
+  const h = localHijri(tomorrow, s);
   if (isNoFastReminderDay(h)) return null;
   const wd = weekday(tomorrow);
   const reasons = [
@@ -240,7 +244,7 @@ function fastReason(tomorrow: LocalDate): string | null {
 
 /** An all-day note on the evening before a sunnah fast. */
 const sunnahFastNote: DayRule = (d) => {
-  const reason = d.s.extras.fasts ? fastReason(addDays(d.date, 1)) : null;
+  const reason = d.s.extras.fasts ? fastReason(addDays(d.date, 1), d.s) : null;
   if (!reason) return null;
   return event(d, 'fast', {
     time: { kind: 'allDay' },
@@ -249,10 +253,9 @@ const sunnahFastNote: DayRule = (d) => {
       [
         `Tomorrow: ${reason}.`,
         'If you plan to fast, make your intention and remember suhoor.',
-        'Hijri dates use the Umm al-Qura calendar. Local moon sighting may differ by a day.',
+        hijriNote(d.s.hijriAdj),
       ],
-      d.site,
-      d.s,
+      d.footer,
     ),
     busy: false,
     alarms: [],
@@ -287,11 +290,13 @@ export interface BuildEventsOptions {
 /** Every calendar event for a range of local dates, in chronological order. Pure. */
 export function buildEvents({ start, days, settings: s, site }: BuildEventsOptions): CalEvent[] {
   const hash = locationHash(s);
+  const footer = descriptionFooter(site, s);
+  const computeDay = createDayCalculator(s);
   return Array.from({ length: days }, (_, i) => addDays(start, i)).flatMap((date) => {
-    const times = computeDay(date, s);
+    const times = computeDay(date);
     if (!times) return []; // never fail the whole feed for one bad day
     const name = nameForDate(date, NAMES, site.anchorDate);
-    const day: Day = { date, times, name, hijri: hijriParts(date), s, site, hash };
+    const day: Day = { date, times, name, hijri: localHijri(date, s), s, site, hash, footer };
     return DAY_RULES.map((rule) => rule(day)).filter((e): e is CalEvent => e !== null);
   });
 }
@@ -319,7 +324,7 @@ export function nextObligatory(events: CalEvent[], now: Date): TimedEvent | null
 /** The single event shown when a feed link is missing location data. */
 export function incompleteEvent(date: LocalDate, site: SiteInfo): CalEvent {
   return {
-    uid: `incomplete-${toIsoDate(date)}@${site.domain}`,
+    uid: `incomplete-${toIsoDate(date)}@${site.uidDomain}`,
     type: 'incomplete',
     date,
     time: { kind: 'allDay' },

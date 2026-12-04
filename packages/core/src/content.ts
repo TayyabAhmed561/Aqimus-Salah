@@ -76,6 +76,8 @@ export interface SalahStep extends ContentItem {
 export interface MethodDefaults {
   fallback: ConcreteMethodId;
   byCountry: Record<string, ConcreteMethodId>;
+  /** Countries where the settings screen preselects Hanafi Asr. */
+  hanafiAsr: string[];
 }
 
 // JSON imports are validated by scripts/validate-content.ts in CI, which is what makes these casts safe.

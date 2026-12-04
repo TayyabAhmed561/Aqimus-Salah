@@ -17,9 +17,23 @@ describe('name rotation', () => {
     expect(nameForDate(addDays(anchor, 99 * 7 + 5), NAMES, SITE.anchorDate).number).toBe(6);
   });
 
-  it('works before the anchor date', () => {
-    expect(nameForDate(addDays(anchor, -1), NAMES, SITE.anchorDate).number).toBe(99);
-    expect(nameForDate(addDays(anchor, -99), NAMES, SITE.anchorDate).number).toBe(1);
+  it('is Ar-Raḥmān on every day before launch, then rotates from launch day', () => {
+    for (const offset of [-1, -2, -72, -99, -1000]) {
+      expect(nameForDate(addDays(anchor, offset), NAMES, SITE.anchorDate).number).toBe(1);
+    }
+    expect(nameForDate(addDays(anchor, 1), NAMES, SITE.anchorDate).number).toBe(2);
+  });
+
+  it('a feed that spans launch day shows Name 1 up to launch, then Name 2', () => {
+    const s = settingsFor(city('toronto'));
+    const events = buildEvents({ start: addDays(anchor, -2), days: 4, settings: s, site: SITE });
+    const dhuhrs = events.filter((e) => e.type === 'dhuhr' || e.type === 'jumuah');
+    expect(dhuhrs.map((e) => e.url?.split('/').pop())).toEqual([
+      'ar-rahman',
+      'ar-rahman',
+      'ar-rahman',
+      'ar-rahim',
+    ]);
   });
 
   it('all prayers on a date share one name, including across DST changes', () => {

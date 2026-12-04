@@ -3,7 +3,10 @@ import { calendarLinks, decode, isLocated } from '@aqimus/core';
 import { SITE } from '../../../config/site.js';
 import { parseSetupLink } from '../src/setup.js';
 
-const query = 'lat=43.65&lng=-79.38&tz=America/Toronto&loc=Toronto,+ON&cc=CA&asr=han&rem=10';
+// As the site hands it out: version and time choices always written, method pinned.
+const query =
+  'v=1&lat=43.65&lng=-79.38&tz=America/Toronto&loc=Toronto,+ON&cc=CA' +
+  '&m=isna&asr=han&isha=std&hlr=mid&adj=0,0,0,0,0,0&rem=10';
 const settings = decode(query);
 if (!isLocated(settings)) throw new Error('fixture');
 const links = calendarLinks(settings, SITE);
